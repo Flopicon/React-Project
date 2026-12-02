@@ -1,11 +1,11 @@
 import { Outlet } from 'react-router'
 import { Layout } from 'antd'
 import NavigationBar from '../components/NavigationBar'
-import CustomFooter from '../components/Footer' 
+import CustomFooter from '../components/Footer'
 
 const { Content } = Layout
 
-function ShopLayout() {
+function ShopLayout({ user, onLogout }) {
   const layoutStyle = {
     minHeight: '100vh',
     display: 'flex',
@@ -14,15 +14,15 @@ function ShopLayout() {
   }
 
   const contentStyle = {
-    paddingTop: '76px', 
-    flex: 1,            
+    paddingTop: '76px',
+    flex: 1,
     width: '100%',
   }
 
   return (
     <Layout style={layoutStyle}>
       {/* Top Fixed Navigation */}
-      <NavigationBar />
+      <NavigationBar user={user} onLogout={onLogout} />
 
       {/* Main Dynamic Page Content */}
       <Content style={contentStyle}>
