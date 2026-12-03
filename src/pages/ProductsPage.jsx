@@ -1,385 +1,333 @@
 import { useEffect, useState } from 'react'
 import {
-  Table,
   App,
-  Dropdown,
-  Space,
-  Modal,
-  Typography,
+  Button,
+  Descriptions,
   Form,
   Input,
   InputNumber,
-  Select,
-  Button,
+  Modal,
   Popconfirm,
-  Descriptions,
+  Select,
+  Space,
+  Table,
   Tag,
-  Image,
+  Typography,
 } from 'antd'
+
 import {
-  DeleteOutlined,
+  PlusOutlined,
   EditOutlined,
   EyeOutlined,
-  FilterOutlined,
-  PlusOutlined,
-  SearchOutlined,
+  InboxOutlined,
+  ReloadOutlined,
 } from '@ant-design/icons'
 
+import {
+  productApi,
+  fetchProductOptions,
+} from '../services/adminService'
+
 const { Title } = Typography
-const { Search } = Input;
+
 function ProductsPage() {
-  const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
-  const API_URL = `${API_BASE_URL}/product`
-  const CATEGORY_API_URL = `${API_BASE_URL}/category?limit=0`
-  const API_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '')
   const { message } = App.useApp()
+  const [form] = Form.useForm()
 
-  // State Management
-  const [data, setData] = useState([])
+  const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(false)
-  const [selectedProduct, setSelectedProduct] = useState(null)
-  const [editingProduct, setEditingProduct] = useState(null)
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false)
-  const [categoryFilter, setCategoryFilter] = useState()
-  const [productCategories, setProductCategories] = useState([])
-  const [categorySearch, setCategorySearch] = useState('')
-  const [searchValue, setSearchValue] = useState('')
-
-  const [updateForm] = Form.useForm()
-  const [addForm] = Form.useForm()
-
   const [submitting, setSubmitting] = useState(false)
+
+  const [editing, setEditing] = useState(null)
+  const [selected, setSelected] = useState(null)
+  const [modalOpen, setModalOpen] = useState(false)
+
+  const [options, setOptions] = useState({
+    categories: [],
+    brands: [],
+    skinTypes: [],
+    skinConcerns: [],
+  })
+
+  const [search, setSearch] = useState('')
+  const [category, setCategory] = useState()
+  const [brand, setBrand] = useState()
+  const [active, setActive] = useState()
+
+  const [sorter, setSorter] = useState({
+    field: 'id',
+    order: 'descend',
+  })
+
   const [pagination, setPagination] = useState({
     current: 1,
     pageSize: 10,
     total: 0,
-    showSizeChanger: true,
-    pageSizeOptions: ['5', '10', '20', '50'],
   })
 
+  const [revision, setRevision] = useState(0)
+
   useEffect(() => {
-    const fetchCategories = async () => {
-      try {
-        const response = await fetch(CATEGORY_API_URL)
-        if (!response.ok) {
-          throw new Error(`HTTP Error: ${response.status}`)
-        }
-
-        const result = await response.json()
-        const categories = Array.isArray(result)
-          ? result
-          : result.data || result.categories || []
-
-        setProductCategories(
-          categories.map((category) => ({
-            value: category.id,
-            label: category.name || category.category_name,
-          }))
-        )
-      } catch (error) {
-        console.error('Failed to load categories:', error)
-        message.error('Failed to load categories')
-      }
-    }
-
-    fetchCategories()
+    fetchProductOptions()
+      .then(setOptions)
+      .catch((error) => message.error(error.message))
   }, [])
 
-  // Helper to handle image paths
-  const getImageUrl = (imagePath) => {
-    if (!imagePath) return 'https://via.placeholder.com/44?text=No+Image'
-    if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) {
-      return imagePath
-    }
-    if (imagePath.startsWith('/')) {
-      return `${API_ORIGIN}${imagePath}`
-    }
-    return `${API_ORIGIN}/storage/${imagePath}`
-  }
-
-  // ---------------------------------------------------------------------------
-  // 1. FETCH PRODUCTS FROM API
-  // ---------------------------------------------------------------------------
-  const fetchProducts = async (page = 1, pageSize = 10, sorter = {}) => {
-    setLoading(true)
-
-    try {
-      const params = new URLSearchParams({
-        page: String(page),
-        per_page: String(pageSize),
-        sortDir: sorter.order === 'descend' ? 'desc' : 'asc',
-      })
-
-      if (sorter.field) {
-        params.set('sortBy', sorter.field)
-      }
-
-      const response = await fetch(`${API_URL}?${params}`)
-      if (!response.ok) {
-        throw new Error(`HTTP Error: ${response.status}`)
-      }
-
-      const result = await response.json()
-      const products = Array.isArray(result) ? result : result.data || []
-
-      setData(products)
-
-      setPagination((previous) => ({
-        ...previous,
-        current: result.current_page || page,
-        pageSize,
-        total: result.total || products.length,
-      }))
-    } catch (error) {
-      console.error('Failed to fetch products:', error)
-      message.error('Failed to load product data.')
-    } finally {
-      setLoading(false)
-    }
-  }
-  const onSearch = (value, _e, info) => {
-    searchProducts(value);
-  };
-  const searchProducts = async (name) => {
-    setLoading(true)
-
-    try {
-      const response = await fetch(`${API_URL}?search=${name}`)
-
-      if (!response.ok) {
-        throw new Error(`HTTP Error: ${response.status}`)
-      }
-
-      const result = await response.json()
-      const products = Array.isArray(result) ? result : result.data || []
-
-      setData(products)
-      setPagination((previous) => ({
-        ...previous,
-        current: 1,
-        total: result.total || products.length,
-      }))
-    } catch (error) {
-      console.error('Failed to search products:', error)
-      message.error('Failed to search products')
-    } finally {
-      setLoading(false)
-    }
-  }
-
   useEffect(() => {
-    const timeoutId = setTimeout(() => {
-      const name = searchValue.trim()
+    let current = true
 
-      if (name) {
-        searchProducts(name)
-      } else {
-        fetchProducts(1, pagination.pageSize)
+    async function load() {
+      setLoading(true)
+
+      try {
+        const response = await productApi.list({
+          page: pagination.current,
+          per_page: pagination.pageSize,
+          search: search.trim(),
+          category_id: category,
+          brand,
+          is_active: active,
+          sortBy: sorter.field || 'id',
+          sortDir: sorter.order === 'ascend' ? 'asc' : 'desc',
+        })
+
+        if (!current) return
+
+        setProducts(response.data)
+
+        setPagination((previous) => ({
+          ...previous,
+          total: response.total,
+        }))
+      } catch (error) {
+        if (current) message.error(error.message)
+      } finally {
+        if (current) setLoading(false)
       }
-    }, 1000)
+    }
 
-    return () => clearTimeout(timeoutId)
-  }, [searchValue])
+    const timer = setTimeout(load, 300)
 
-  const handleTableChange = (newPagination, filters, sorter) => {
-    fetchProducts(newPagination.current, newPagination.pageSize, sorter)
+    return () => {
+      current = false
+      clearTimeout(timer)
+    }
+  }, [
+    pagination.current,
+    pagination.pageSize,
+    search,
+    category,
+    brand,
+    active,
+    sorter,
+    revision,
+  ])
+
+  function refresh() {
+    setRevision((previous) => previous + 1)
   }
 
-  // ---------------------------------------------------------------------------
-  // 2. VIEW / UPDATE / DELETE / CREATE HANDLERS
-  // ---------------------------------------------------------------------------
-  const handleView = (product) => {
-    setSelectedProduct(product)
+  function resetPage() {
+    setPagination((previous) => ({
+      ...previous,
+      current: 1,
+    }))
   }
 
-  const handleUpdate = (product) => {
-    setEditingProduct(product)
-    const categoryName = product.category?.name || product.category_name
-    const categoryId =
-      product.category_id ||
-      product.category?.id ||
-      productCategories.find(
-        (category) => category.label.toLowerCase() === categoryName?.toLowerCase()
-      )?.value
+  function openCreate() {
+    setEditing(null)
+    form.resetFields()
 
-    updateForm.setFieldsValue({
-      name: product.name || '',
-      price: product.price || 0,
-      stock: product.stock || 0,
-      category_id: categoryId,
-      skin_type: product.skin_type || 'All Skin Type',
-      description: product.description || '',
-      product_image: product.product_image || '',
+    form.setFieldsValue({
+      stock: 0,
+      price: '0.00',
+      skin_type_ids: [],
+      skin_concern_ids: [],
     })
+
+    setModalOpen(true)
   }
 
-  const handleCreateSubmit = async (values) => {
+  function openEdit(product) {
+    setEditing(product)
+    form.resetFields()
+
+    form.setFieldsValue({
+      name: product.name,
+      price: product.price,
+      stock: product.stock,
+      category_id: product.category_id,
+      brand_id: product.brand_id,
+      description: product.description,
+      product_image: product.product_image,
+      size_value: product.size_value,
+      size_unit: product.size_unit,
+      ingredients: product.ingredients,
+      how_to_use: product.how_to_use,
+
+      skin_type_ids: (
+        product.skin_types || []
+      ).map((item) => item.id),
+
+      skin_concern_ids: (
+        product.skin_concerns || []
+      ).map((item) => item.id),
+    })
+
+    setModalOpen(true)
+  }
+
+  async function saveProduct(values) {
     setSubmitting(true)
+
     try {
       const payload = {
-        ...values,
-        skin_type: values.skin_type || 'All Skin Type',
+        name: values.name.trim(),
+        category_id: values.category_id,
+        brand_id: values.brand_id,
+        price: values.price,
+        stock: values.stock,
+        description: values.description || null,
+        product_image: values.product_image || null,
+        ingredients: values.ingredients || null,
+        how_to_use: values.how_to_use || null,
+        size_value: values.size_value ?? null,
+        size_unit: values.size_unit || null,
+        skin_type_ids: values.skin_type_ids || [],
+        skin_concern_ids: values.skin_concern_ids || [],
       }
 
-      const response = await fetch(API_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(payload),
-      })
-
-      if (!response.ok) {
-        const errorText = await response.text()
-        console.error('Create failed:', response.status, errorText)
-        throw new Error('Create request failed')
+      if (editing) {
+        await productApi.update(editing.id, payload)
+      } else {
+        await productApi.create(payload)
       }
 
-      message.success('Product added successfully!')
-      setIsAddModalOpen(false)
-      addForm.resetFields()
-      fetchProducts(pagination.current, pagination.pageSize)
+      message.success(
+        editing ? 'Product updated' : 'Product created'
+      )
+
+      setModalOpen(false)
+      form.resetFields()
+      refresh()
     } catch (error) {
-      console.error('Failed to add product:', error)
-      message.error('Failed to add product')
+      const fields = Object.entries(
+        error.errors || {}
+      ).map(([name, errors]) => ({
+        name,
+        errors,
+      }))
+
+      if (fields.length) form.setFields(fields)
+
+      message.error(error.message)
     } finally {
       setSubmitting(false)
     }
   }
 
-  const handleUpdateSubmit = async (values) => {
-    setSubmitting(true)
-
+  async function changeAvailability(product) {
     try {
-      const payload = {
-        ...values,
-        skin_type: values.skin_type || 'All Skin Type',
+      if (product.is_active) {
+        await productApi.archive(product.id)
+        message.success('Product archived')
+      } else {
+        await productApi.restore(product.id)
+        message.success('Product restored')
       }
 
-      const response = await fetch(`${API_URL}/${editingProduct.id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(payload),
-      })
-
-      if (!response.ok) {
-        const errorText = await response.text()
-        console.error('Update failed:', response.status, errorText)
-        throw new Error('Update request failed')
-      }
-
-      message.success('Product updated successfully')
-      setEditingProduct(null)
-      updateForm.resetFields()
-      fetchProducts(pagination.current, pagination.pageSize)
+      refresh()
     } catch (error) {
-      console.error('Failed to update product:', error)
-      message.error('Failed to update product')
-    } finally {
-      setSubmitting(false)
+      message.error(error.message)
     }
   }
 
-  const handleDelete = async (product) => {
-    try {
-      const response = await fetch(`${API_URL}/${product.id}`, {
-        method: 'DELETE',
-      })
-
-      if (!response.ok) {
-        throw new Error('Delete request failed')
-      }
-
-      message.success(`${product.name} was deleted successfully`)
-      fetchProducts(pagination.current, pagination.pageSize)
-    } catch (error) {
-      console.error('Failed to delete product:', error)
-      message.error('Failed to delete product')
-    }
-  }
-
-  // ---------------------------------------------------------------------------
-  // 3. TABLE COLUMNS DEFINITION
-  // ---------------------------------------------------------------------------
   const columns = [
     {
       title: 'ID',
-      key: 'id',
-      width: 60,
-      render: (_, __, index) =>
-        (pagination.current - 1) * pagination.pageSize + index + 1,
-    },
-    {
-      title: 'Category Name',
-      key: 'category_name',
+      dataIndex: 'id',
+      width: 65,
       sorter: true,
-      render: (_, record) => record.category?.name || record.category_name || 'N/A',
     },
     {
-      title: 'Name',
+      title: 'Product',
       dataIndex: 'name',
-      key: 'name',
       sorter: true,
-      render: (text, record) => (
-        <Space size={12} align="center">
-          <Image
-            src={getImageUrl(record.product_image)}
-            alt={text}
-            width={44}
-            height={44}
-            style={{ objectFit: 'cover', borderRadius: '8px' }}
-            fallback="https://via.placeholder.com/44?text=No+Img"
-          />
-          <span style={{ fontWeight: 500 }}>{text}</span>
-        </Space>
-      ),
+    },
+    {
+      title: 'Brand',
+      render: (_, product) =>
+        product.brand?.name || '—',
+    },
+    {
+      title: 'Category',
+      render: (_, product) =>
+        product.category?.name || '—',
     },
     {
       title: 'Stock',
       dataIndex: 'stock',
-      key: 'stock',
       sorter: true,
+      render: (stock) => (
+        <Tag color={stock > 0 ? 'green' : 'red'}>
+          {stock}
+        </Tag>
+      ),
     },
     {
-      title: 'Price ($)',
+      title: 'Price',
       dataIndex: 'price',
-      key: 'price',
       sorter: true,
-      render: (price) => `$${Number(price || 0).toFixed(2)}`,
+      render: (price) =>
+        `$${Number(price).toFixed(2)}`,
     },
     {
-      title: 'Action',
-      key: 'action',
-      render: (_, record) => (
-        <Space size="middle">
+      title: 'Status',
+      dataIndex: 'is_active',
+      render: (value) => (
+        <Tag color={value ? 'green' : 'default'}>
+          {value ? 'Active' : 'Archived'}
+        </Tag>
+      ),
+    },
+    {
+      title: 'Actions',
+      render: (_, product) => (
+        <Space wrap>
           <Button
-            icon={<EyeOutlined />}
-            size="small"
             type="link"
-            onClick={() => handleView(record)}
+            icon={<EyeOutlined />}
+            onClick={() => setSelected(product)}
           >
             View
           </Button>
+
           <Button
-            icon={<EditOutlined />}
-            size="small"
             type="link"
-            onClick={() => handleUpdate(record)}
+            icon={<EditOutlined />}
+            onClick={() => openEdit(product)}
           >
-            Update
+            Edit
           </Button>
+
           <Popconfirm
-            title="Delete this product?"
-            description={`Are you sure you want to delete "${record.name}"?`}
-            okText="Delete"
-            cancelText="Cancel"
-            okButtonProps={{ danger: true }}
-            onConfirm={() => handleDelete(record)}
+            title={
+              product.is_active
+                ? 'Archive this product?'
+                : 'Restore this product?'
+            }
+            onConfirm={() => changeAvailability(product)}
           >
-            <Button icon={<DeleteOutlined />} size="small" type="link" danger>
-              Delete
+            <Button
+              type="link"
+              danger={product.is_active}
+              icon={
+                product.is_active
+                  ? <InboxOutlined />
+                  : <ReloadOutlined />
+              }
+            >
+              {product.is_active ? 'Archive' : 'Restore'}
             </Button>
           </Popconfirm>
         </Space>
@@ -387,347 +335,309 @@ function ProductsPage() {
     },
   ]
 
-  const visibleProducts = categoryFilter
-    ? data.filter((product) => {
-        const categoryId = product.category_id || product.category?.id
-        const categoryName = product.category?.name || product.category_name
-        const selectedCategory = productCategories.find(
-          (category) => Number(category.value) === Number(categoryFilter)
-        )
-
-        return (
-          Number(categoryId) === Number(categoryFilter) ||
-          categoryName?.toLowerCase() === selectedCategory?.label.toLowerCase()
-        )
-      })
-    : data
-
-  const selectedCategory = productCategories.find(
-    (category) => Number(category.value) === Number(categoryFilter)
-  )
-  const categoryMenuItems = [
-    { key: 'all', label: 'All Categories' },
-    ...productCategories
-      .filter((category) =>
-        category.label.toLowerCase().includes(categorySearch.toLowerCase())
-      )
-      .map((category) => ({
-        key: String(category.value),
-        label: category.label,
-      })),
-  ]
-
-  const handleCategoryMenuClick = ({ key }) => {
-    setCategoryFilter(key === 'all' ? undefined : Number(key))
-    setCategorySearch('')
-  }
-
   return (
-    <div style={{ padding: '24px', width: '100%', boxSizing: 'border-box' }}>
-      {/* Header Bar - Positioned Title Left and Button Right */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          width: '100%',
-          marginBottom: '16px',
-        }}
-      >
-        <Title level={2} style={{ margin: 0 }}>
-          Products
-        </Title>
-       
-      </div>
+    <div style={{ padding: 24 }}>
+      <Title level={2}>Products</Title>
 
-      <div className="product-toolbar product-controls-row" >
-        <Search placeholder="search product by name" onSearch={onSearch} style={{ width: 300 }} />
-        <Space.Compact>
-          <Dropdown
-            trigger={['click']}
-            menu={{ items: categoryMenuItems, onClick: handleCategoryMenuClick }}
-            popupRender={(menu) => (
-              <div className="category-filter-menu">
-                <Input
-                  allowClear
-                  autoFocus
-                  prefix={<SearchOutlined />}
-                  placeholder="Search category"
-                  value={categorySearch}
-                  onChange={(event) => setCategorySearch(event.target.value)}
-                  onKeyDown={(event) => event.stopPropagation()}
-                />
-                {menu}
-              </div>
-              
-            )}
-          >
-            
-            <Button className="product-toolbar-button" icon={<FilterOutlined />}>
-              {selectedCategory?.label || 'Filter by category'}
-            </Button>
-          </Dropdown>
-          {categoryFilter && (
-            <Button
-              className="product-toolbar-button"
-              onClick={() => setCategoryFilter(undefined)}
-            >
-              Clear
-            </Button>
-          )}
-        </Space.Compact>
-         <Button
-          className="product-toolbar-button"
+      <Space wrap style={{ marginBottom: 20 }}>
+        <Input.Search
+          allowClear
+          placeholder="Search products"
+          style={{ width: 260 }}
+          onSearch={(value) => {
+            setSearch(value)
+            resetPage()
+          }}
+        />
+
+        <Select
+          allowClear
+          placeholder="Category"
+          options={options.categories}
+          value={category}
+          style={{ width: 170 }}
+          onChange={(value) => {
+            setCategory(value)
+            resetPage()
+          }}
+        />
+
+        <Select
+          allowClear
+          placeholder="Status"
+          style={{ width: 130 }}
+          value={active}
+          options={[
+            { value: '1', label: 'Active' },
+            { value: '0', label: 'Archived' },
+          ]}
+          onChange={(value) => {
+            setActive(value)
+            resetPage()
+          }}
+        />
+
+        <Button
+          icon={<ReloadOutlined />}
+          onClick={refresh}
+        >
+          Refresh
+        </Button>
+
+        <Button
           type="primary"
           icon={<PlusOutlined />}
-          onClick={() => setIsAddModalOpen(true)}
+          onClick={openCreate}
         >
           Add Product
         </Button>
-      </div>
+      </Space>
 
-      {/* Main Table */}
       <Table
         rowKey="id"
         columns={columns}
-        dataSource={visibleProducts}
-        pagination={pagination}
+        dataSource={products}
         loading={loading}
-        onChange={handleTableChange}
+        scroll={{ x: 1000 }}
+        pagination={{
+          ...pagination,
+          showSizeChanger: true,
+          pageSizeOptions: [5, 10, 20, 50, 100],
+        }}
+        onChange={(page, _, sort) => {
+          setPagination({
+            current: page.current,
+            pageSize: page.pageSize,
+            total: page.total,
+          })
+
+          setSorter({
+            field: sort.field || 'id',
+            order: sort.order || 'descend',
+          })
+        }}
       />
 
-      {/* VIEW PRODUCT MODAL */}
+      <Modal
+        title={editing ? 'Edit Product' : 'Add Product'}
+        open={modalOpen}
+        onCancel={() => setModalOpen(false)}
+        onOk={() => form.submit()}
+        confirmLoading={submitting}
+        okText="Save Product"
+        width={680}
+      >
+        <Form
+          form={form}
+          layout="vertical"
+          onFinish={saveProduct}
+        >
+          <Form.Item
+            name="name"
+            label="Product Name"
+            rules={[{ required: true, max: 255 }]}
+          >
+            <Input />
+          </Form.Item>
+
+          <Form.Item
+            name="category_id"
+            label="Category"
+            rules={[{ required: true }]}
+          >
+            <Select options={options.categories} />
+          </Form.Item>
+
+          <Form.Item
+            name="brand_id"
+            label="Brand"
+            rules={[{ required: true }]}
+          >
+            <Select options={options.brands} />
+          </Form.Item>
+
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            gap: 16,
+          }}>
+            <Form.Item
+              name="price"
+              label="Price ($)"
+              rules={[{ required: true }]}
+            >
+              <InputNumber
+                stringMode
+                min={0}
+                max={99999999.99}
+                precision={2}
+                style={{ width: '100%' }}
+              />
+            </Form.Item>
+
+            <Form.Item
+              name="stock"
+              label="Stock"
+              rules={[{ required: true }]}
+            >
+              <InputNumber
+                min={0}
+                max={2147483647}
+                precision={0}
+                style={{ width: '100%' }}
+              />
+            </Form.Item>
+
+            <Form.Item
+              name="size_value"
+              label="Size"
+            >
+              <InputNumber
+                stringMode
+                min={0.01}
+                max={999999.99}
+                precision={2}
+                style={{ width: '100%' }}
+              />
+            </Form.Item>
+
+            <Form.Item
+              name="size_unit"
+              label="Size Unit"
+            >
+              <Select
+                allowClear
+                options={[
+                  { value: 'ml', label: 'ml' },
+                  { value: 'g', label: 'g' },
+                  { value: 'pcs', label: 'pcs' },
+                ]}
+              />
+            </Form.Item>
+          </div>
+
+          <Form.Item
+            name="skin_type_ids"
+            label="Suitable Skin Types"
+          >
+            <Select
+              mode="multiple"
+              options={options.skinTypes}
+            />
+          </Form.Item>
+
+          <Form.Item
+            name="skin_concern_ids"
+            label="Skin Concerns"
+          >
+            <Select
+              mode="multiple"
+              options={options.skinConcerns}
+            />
+          </Form.Item>
+
+          <Form.Item
+            name="product_image"
+            label="Image Path / URL"
+            rules={[{ max: 255 }]}
+          >
+            <Input />
+          </Form.Item>
+
+          <Form.Item
+            name="description"
+            label="Description"
+            rules={[{ max: 5000 }]}
+          >
+            <Input.TextArea rows={3} />
+          </Form.Item>
+
+          <Form.Item
+            name="ingredients"
+            label="Ingredients"
+            rules={[{ max: 10000 }]}
+          >
+            <Input.TextArea rows={3} />
+          </Form.Item>
+
+          <Form.Item
+            name="how_to_use"
+            label="How to Use"
+            rules={[{ max: 5000 }]}
+          >
+            <Input.TextArea rows={3} />
+          </Form.Item>
+        </Form>
+      </Modal>
+
       <Modal
         title="Product Details"
-        open={selectedProduct !== null}
-        onCancel={() => setSelectedProduct(null)}
+        open={Boolean(selected)}
+        onCancel={() => setSelected(null)}
         footer={null}
-        centered
-        width={520}
+        width={640}
       >
-        {selectedProduct && (
-          <Descriptions
-            bordered
-            column={1}
-            size="middle"
-            labelStyle={{ width: '130px', fontWeight: 600, background: '#fafafa' }}
-            contentStyle={{ fontWeight: 500 }}
-          >
-            <Descriptions.Item label="ID">{selectedProduct.id}</Descriptions.Item>
-            <Descriptions.Item label="Image">
-              <Image
-                src={getImageUrl(selectedProduct.product_image)}
-                alt={selectedProduct.name}
-                width={120}
-                height={120}
-                style={{ objectFit: 'cover', borderRadius: '8px' }}
-                fallback="https://via.placeholder.com/120?text=No+Img"
-              />
+        {selected && (
+          <Descriptions bordered column={1}>
+            <Descriptions.Item label="ID">
+              {selected.id}
             </Descriptions.Item>
-            <Descriptions.Item label="Name">{selectedProduct.name}</Descriptions.Item>
+
+            <Descriptions.Item label="Name">
+              {selected.name}
+            </Descriptions.Item>
+
+            <Descriptions.Item label="Brand">
+              {selected.brand?.name || '—'}
+            </Descriptions.Item>
+
             <Descriptions.Item label="Category">
-              {selectedProduct.category?.name || selectedProduct.category_name || 'N/A'}
+              {selected.category?.name || '—'}
             </Descriptions.Item>
+
             <Descriptions.Item label="Price">
-              ${Number(selectedProduct.price || 0).toFixed(2)}
+              ${Number(selected.price).toFixed(2)}
             </Descriptions.Item>
-            <Descriptions.Item label="Stock">{selectedProduct.stock}</Descriptions.Item>
-            <Descriptions.Item label="Skin Type">
-              <Tag color="green">{selectedProduct.skin_type || 'N/A'}</Tag>
+
+            <Descriptions.Item label="Stock">
+              {selected.stock}
             </Descriptions.Item>
+
+            <Descriptions.Item label="Size">
+              {selected.size_value
+                ? `${selected.size_value} ${selected.size_unit}`
+                : '—'}
+            </Descriptions.Item>
+
+            <Descriptions.Item label="Skin Types">
+              {(selected.skin_types || []).map((item) => (
+                <Tag key={item.id}>{item.name}</Tag>
+              ))}
+            </Descriptions.Item>
+
+            <Descriptions.Item label="Skin Concerns">
+              {(selected.skin_concerns || []).map((item) => (
+                <Tag key={item.id}>{item.name}</Tag>
+              ))}
+            </Descriptions.Item>
+
             <Descriptions.Item label="Description">
-              {selectedProduct.description || 'N/A'}
+              {selected.description || '—'}
+            </Descriptions.Item>
+
+            <Descriptions.Item label="Ingredients">
+              {selected.ingredients || '—'}
+            </Descriptions.Item>
+
+            <Descriptions.Item label="How to Use">
+              {selected.how_to_use || '—'}
+            </Descriptions.Item>
+
+            <Descriptions.Item label="Status">
+              {selected.is_active ? 'Active' : 'Archived'}
             </Descriptions.Item>
           </Descriptions>
         )}
-      </Modal>
-
-      {/* ADD PRODUCT MODAL */}
-      <Modal
-        title="Add Product"
-        open={isAddModalOpen}
-        onCancel={() => {
-          setIsAddModalOpen(false)
-          addForm.resetFields()
-        }}
-        footer={null}
-        width={480}
-        centered
-      >
-        <Form
-          form={addForm}
-          layout="vertical"
-          onFinish={handleCreateSubmit}
-          initialValues={{ skin_type: 'All Skin Type' }}
-          style={{ marginTop: '12px' }}
-        >
-          <Form.Item
-            name="name"
-            label="Product Name"
-            rules={[{ required: true, message: 'Please enter product name' }]}
-          >
-            <Input placeholder="Enter product name" />
-          </Form.Item>
-
-          <Space className="product-field-row" style={{ display: 'flex' }} align="baseline">
-            <Form.Item
-              name="price"
-              label="Price ($)"
-              rules={[{ required: true, message: 'Please enter price' }]}
-              style={{ flex: 1 }}
-            >
-              <InputNumber style={{ width: '100%' }} min={0} precision={2} placeholder="0.00" />
-            </Form.Item>
-            <Form.Item
-              name="stock"
-              label="Stock"
-              rules={[{ required: true, message: 'Please enter stock' }]}
-              style={{ flex: 1 }}
-            >
-              <InputNumber style={{ width: '100%' }} min={0} placeholder="0" />
-            </Form.Item>
-          </Space>
-
-          <Form.Item
-            name="category_id"
-            label="Category Name"
-            rules={[{ required: true, message: 'Please enter category' }]}
-          >
-            <Select
-              style={{ width: '100%' }}
-              placeholder="Select a category"
-              options={productCategories}
-              placement="bottomLeft"
-              getPopupContainer={(trigger) => trigger.parentElement}
-            />
-          </Form.Item>
-
-          <Form.Item name="skin_type" label="Skin Type">
-            <Select
-              style={{ width: '100%' }}
-              placeholder="Select skin type"
-              options={[
-                { value: 'All Skin Type', label: 'All Skin Type' },
-                { value: 'Sensitive Skin', label: 'Sensitive Skin' },
-                { value: 'Dry Skin', label: 'Dry Skin' },
-                { value: 'Oily Skin', label: 'Oily Skin' },
-                { value: 'Combination Skin', label: 'Combination Skin' },
-              ]}
-            />
-          </Form.Item>
-
-          <Form.Item name="product_image" label="Image Path/URL">
-            <Input placeholder="e.g. cosrx_cleanser.jpg or https://..." />
-          </Form.Item>
-
-          <Form.Item name="description" label="Description">
-            <Input.TextArea rows={2} placeholder="Enter product description" />
-          </Form.Item>
-
-          <Form.Item style={{ textAlign: 'right', marginBottom: 0, marginTop: '16px' }}>
-            <Space>
-              <Button onClick={() => setIsAddModalOpen(false)}>Cancel</Button>
-              <Button type="primary" htmlType="submit" loading={submitting}>
-                Save Product
-              </Button>
-            </Space>
-          </Form.Item>
-        </Form>
-      </Modal>
-
-      {/* UPDATE PRODUCT MODAL */}
-      <Modal
-        title="Update Product"
-        open={editingProduct !== null}
-        onCancel={() => {
-          setEditingProduct(null)
-          updateForm.resetFields()
-        }}
-        footer={null}
-        width={480}
-        centered
-      >
-        <Form
-          form={updateForm}
-          layout="vertical"
-          onFinish={handleUpdateSubmit}
-          style={{ marginTop: '12px' }}
-        >
-          <Form.Item
-            name="name"
-            label="Product Name"
-            rules={[{ required: true, message: 'Please enter product name' }]}
-          >
-            <Input />
-          </Form.Item>
-
-          <Space className="product-field-row" style={{ display: 'flex' }} align="baseline">
-            <Form.Item
-              name="price"
-              label="Price ($)"
-              rules={[{ required: true, message: 'Please enter price' }]}
-              style={{ flex: 1 }}
-            >
-              <InputNumber style={{ width: '100%' }} min={0} precision={2} />
-            </Form.Item>
-            <Form.Item
-              name="stock"
-              label="Stock"
-              rules={[{ required: true, message: 'Please enter stock' }]}
-              style={{ flex: 1 }}
-            >
-              <InputNumber style={{ width: '100%' }} min={0} />
-            </Form.Item>
-          </Space>
-
-          <Form.Item
-            name="category_id"
-            label="Category Name"
-            rules={[{ required: true, message: 'Please enter category' }]}
-          >
-            <Select
-              style={{ width: '100%' }}
-              placeholder="Select a category"
-              options={productCategories}
-              placement="bottomLeft"
-              getPopupContainer={(trigger) => trigger.parentElement}
-            />
-          </Form.Item>
-
-          <Form.Item
-            name="skin_type"
-            label="Skin Type"
-            initialValue="All Skin Type"
-          >
-            <Select
-              style={{ width: '100%' }}
-              options={[
-                { value: 'All Skin Type', label: 'All Skin Type' },
-                { value: 'Sensitive Skin', label: 'Sensitive Skin' },
-                { value: 'Dry Skin', label: 'Dry Skin' },
-                { value: 'Oily Skin', label: 'Oily Skin' },
-                { value: 'Combination Skin', label: 'Combination Skin' },
-              ]}
-            />
-          </Form.Item>
-
-          <Form.Item name="product_image" label="Image Path/URL">
-            <Input />
-          </Form.Item>
-
-          <Form.Item name="description" label="Description">
-            <Input.TextArea rows={2} />
-          </Form.Item>
-
-          <Form.Item style={{ textAlign: 'right', marginBottom: 0, marginTop: '16px' }}>
-            <Space>
-              <Button onClick={() => setEditingProduct(null)}>Cancel</Button>
-              <Button type="primary" htmlType="submit" loading={submitting}>
-                Update Product
-              </Button>
-            </Space>
-          </Form.Item>
-        </Form>
       </Modal>
     </div>
   )

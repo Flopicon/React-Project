@@ -1,32 +1,37 @@
 import { useState } from 'react'
-// import { Outlet, useLocation, Link } from 'react-router-dom'
-import { Layout, Breadcrumb, Typography } from 'antd'
-import Navigation from '../components/Navigation.jsx'
+import { Layout, Breadcrumb, Typography, Button } from 'antd'
+import { LogoutOutlined } from '@ant-design/icons'
 import { Link, Outlet, useLocation } from 'react-router'
 
-const { Header, Content, Sider, Footer } = Layout
+import Navigation from '../components/Navigation.jsx'
+
+const { Content, Sider, Footer } = Layout
 const { Text } = Typography
 
-function MainLayout() {
+function MainLayout({ onLogout }) {
   const [collapsed, setCollapsed] = useState(false)
   const location = useLocation()
 
   const breadcrumbMap = {
-    '/': ['Overview'],
-    '/products': ['Products'],
-    '/categories': ['Categories'],
-    '/users': ['Users'],
-    '/add-product': ['Add Product'],
+    '/admin': ['Overview'],
+    '/admin/products': ['Products'],
+    '/admin/categories': ['Categories'],
+    '/admin/users': ['Users'],
+    '/admin/add-product': ['Products', 'Add Product'],
   }
 
-  const currentBreadcrumbs = breadcrumbMap[location.pathname] || ['Overview']
+  const currentBreadcrumbs =
+    breadcrumbMap[location.pathname] || ['Overview']
 
   const breadcrumbItems = [
     {
-      title: <Link to="/">Inventory</Link>,
+      title: <Link to="/admin">Prettier Admin</Link>,
     },
     ...currentBreadcrumbs.map((crumb, index) => ({
-      title: index === currentBreadcrumbs.length - 1 ? crumb : <Text>{crumb}</Text>,
+      title:
+        index === currentBreadcrumbs.length - 1
+          ? crumb
+          : <Text>{crumb}</Text>,
     })),
   ]
 
@@ -35,7 +40,7 @@ function MainLayout() {
       <Sider
         collapsible
         collapsed={collapsed}
-        onCollapse={(value) => setCollapsed(value)}
+        onCollapse={setCollapsed}
         width={240}
         collapsedWidth={80}
         style={{
@@ -47,15 +52,47 @@ function MainLayout() {
           background: '#090029',
         }}
       >
-        <Navigation isCollapsed={collapsed} />
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            minHeight: 'calc(100vh - 48px)',
+          }}
+        >
+          <Navigation isCollapsed={collapsed} />
+
+          <div
+            style={{
+              marginTop: 'auto',
+              padding: 16,
+            }}
+          >
+            <Button
+              block
+              danger
+              ghost
+              icon={<LogoutOutlined />}
+              onClick={onLogout}
+              title="Logout"
+            >
+              {!collapsed && 'Logout'}
+            </Button>
+          </div>
+        </div>
       </Sider>
 
       <Layout style={{ background: '#f5f7fa' }}>
-        <Content style={{ margin: '20px 24px 0', minHeight: 280 }}>
+        <Content
+          style={{
+            margin: '20px 24px 0',
+            minHeight: 280,
+          }}
+        >
           <Breadcrumb
             items={breadcrumbItems}
             style={{ marginBottom: 16 }}
           />
+
           <div
             className="content-surface"
             style={{
@@ -67,12 +104,17 @@ function MainLayout() {
             }}
           >
             <Outlet />
-           
           </div>
         </Content>
 
-        <Footer style={{ textAlign: 'center', color: '#8c8c8c', padding: '16px 50px' }}>
-          Product from korea © {new Date().getFullYear()} — Use it to make your skin smooth and bright
+        <Footer
+          style={{
+            textAlign: 'center',
+            color: '#8c8c8c',
+            padding: '16px 50px',
+          }}
+        >
+          Prettier Cosmetics © {new Date().getFullYear()}
         </Footer>
       </Layout>
     </Layout>
@@ -80,4 +122,3 @@ function MainLayout() {
 }
 
 export default MainLayout
-

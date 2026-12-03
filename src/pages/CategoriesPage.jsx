@@ -7,66 +7,92 @@ import {
   Modal,
   Space,
   Table,
+  Popconfirm,
 } from 'antd'
-import { PlusOutlined } from '@ant-design/icons'
+
+import {
+  PlusOutlined,
+  EditOutlined,
+  DeleteOutlined,
+} from '@ant-design/icons'
+
+import { categoryApi } from '../services/adminService'
 
 function CategoriesPage() {
-  const API_URL = `${(import.meta.env.VITE_API_URL || '').replace(/\/$/, '')}/category`
   const { message } = App.useApp()
-  const [categories, setCategories] = useState([])
-  const [loading, setLoading] = useState(false)
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
   const [form] = Form.useForm()
 
-  const fetchCategories = async () => {
+  const [categories, setCategories] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [modalOpen, setModalOpen] = useState(false)
+  const [editing, setEditing] = useState(null)
+
+  async function loadCategories() {
     setLoading(true)
 
     try {
-      const response = await fetch(API_URL)
-      if (!response.ok) {
-        throw new Error(`HTTP Error: ${response.status}`)
-      }
-
-      const result = await response.json()
-      setCategories(Array.isArray(result) ? result : result.data || [])
+      setCategories(await categoryApi.list())
     } catch (error) {
-      console.error('Failed to load categories:', error)
-      message.error('Failed to load categories')
+      message.error(error.message)
     } finally {
       setLoading(false)
     }
   }
 
   useEffect(() => {
-    fetchCategories()
+    loadCategories()
   }, [])
 
-  const handleCreateCategory = async (values) => {
+  function openModal(category = null) {
+    setEditing(category)
+    form.resetFields()
+
+    if (category) {
+      form.setFieldsValue({
+        name: category.name,
+        description: category.description,
+      })
+    }
+
+    setModalOpen(true)
+  }
+
+  async function saveCategory(values) {
     setSubmitting(true)
 
     try {
-      const response = await fetch(API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: values.name.trim() }),
-      })
-
-      if (!response.ok) {
-        const errorText = await response.text()
-        console.error('Category create failed:', response.status, errorText)
-        throw new Error('Category create request failed')
+      const payload = {
+        name: values.name.trim(),
+        description: values.description || null,
       }
 
-      message.success('Category added successfully')
-      setIsAddModalOpen(false)
+      if (editing) {
+        await categoryApi.update(editing.id, payload)
+      } else {
+        await categoryApi.create(payload)
+      }
+
+      message.success('Category saved successfully')
+      setModalOpen(false)
       form.resetFields()
-      fetchCategories()
+      loadCategories()
     } catch (error) {
-      console.error('Failed to add category:', error)
-      message.error('Failed to add category')
+      message.error(error.message)
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  async function removeCategory(category) {
+    try {
+      await categoryApi.remove(category.id)
+      message.success('Category deleted')
+      loadCategories()
+    } catch (error) {
+      message.error(
+        'Could not delete category. It may contain existing products.'
+      )
     }
   }
 
@@ -74,24 +100,55 @@ function CategoriesPage() {
     {
       title: 'ID',
       dataIndex: 'id',
-      key: 'id',
-      width: 100,
+      width: 80,
     },
     {
-      title: 'Category Type',
-      key: 'name',
-      render: (_, record) => record.name || record.category_name || 'N/A',
+      title: 'Category',
+      dataIndex: 'name',
+    },
+    {
+      title: 'Description',
+      dataIndex: 'description',
+      render: (value) => value || '—',
+    },
+    {
+      title: 'Actions',
+      render: (_, category) => (
+        <Space>
+          <Button
+            type="link"
+            icon={<EditOutlined />}
+            onClick={() => openModal(category)}
+          >
+            Edit
+          </Button>
+
+          <Popconfirm
+            title="Delete this category?"
+            onConfirm={() => removeCategory(category)}
+          >
+            <Button
+              type="link"
+              danger
+              icon={<DeleteOutlined />}
+            >
+              Delete
+            </Button>
+          </Popconfirm>
+        </Space>
+      ),
     },
   ]
 
   return (
-    <div style={{ padding: '24px', width: '100%', boxSizing: 'border-box' }}>
+    <div style={{ padding: 24 }}>
       <div className="page-heading-row">
         <h2 style={{ margin: 0 }}>Categories</h2>
+
         <Button
           type="primary"
           icon={<PlusOutlined />}
-          onClick={() => setIsAddModalOpen(true)}
+          onClick={() => openModal()}
         >
           Add Category
         </Button>
@@ -102,44 +159,40 @@ function CategoriesPage() {
         columns={columns}
         dataSource={categories}
         loading={loading}
-        pagination={{ pageSize: 10, showSizeChanger: true }}
+        pagination={{
+          pageSize: 10,
+          showSizeChanger: true,
+        }}
       />
 
       <Modal
-        title="Add Category"
-        open={isAddModalOpen}
-        onCancel={() => {
-          setIsAddModalOpen(false)
-          form.resetFields()
-        }}
-        footer={null}
-        centered
-        width={420}
+        title={editing ? 'Edit Category' : 'Add Category'}
+        open={modalOpen}
+        onCancel={() => setModalOpen(false)}
+        onOk={() => form.submit()}
+        confirmLoading={submitting}
       >
         <Form
           form={form}
           layout="vertical"
-          onFinish={handleCreateCategory}
-          style={{ marginTop: 12 }}
+          onFinish={saveCategory}
         >
           <Form.Item
-            label="Category Type"
+            label="Category Name"
             name="name"
             rules={[
-              { required: true, message: 'Please enter a category type' },
-              { min: 2, message: 'Category type must be at least 2 characters' },
+              { required: true },
+              { min: 2, max: 255 },
             ]}
           >
             <Input placeholder="e.g. Toner" />
           </Form.Item>
 
-          <Form.Item style={{ textAlign: 'right', marginBottom: 0 }}>
-            <Space>
-              <Button onClick={() => form.resetFields()}>Reset</Button>
-              <Button type="primary" htmlType="submit" loading={submitting}>
-                Save Category
-              </Button>
-            </Space>
+          <Form.Item
+            label="Description"
+            name="description"
+          >
+            <Input.TextArea rows={3} />
           </Form.Item>
         </Form>
       </Modal>

@@ -1,19 +1,35 @@
-// src/pages/LoginPage.jsx
 import { useState } from "react";
 import { Modal } from "antd";
 import { useLocation, useNavigate } from "react-router";
+
 import LoginForm from "../components/LoginForm.jsx";
 import loginBg from "../assets/login.png";
 
 function LoginPage({ onLogin }) {
   const [isLoginOpen, setIsLoginOpen] = useState(true);
+
   const location = useLocation();
   const navigate = useNavigate();
+
   const redirectTo = location.state?.redirectTo || "/shop";
 
   function handleSuccess(userData) {
     onLogin(userData);
-    navigate(redirectTo, { replace: true });
+
+    const destination =
+      userData.role === "admin"
+        ? "/admin"
+        : redirectTo.startsWith("/shop/") &&
+            redirectTo !== "/shop/login"
+          ? redirectTo
+          : "/shop";
+
+    navigate(destination, { replace: true });
+  }
+
+  function handleCancel() {
+    setIsLoginOpen(false);
+    navigate("/shop");
   }
 
   return (
@@ -31,7 +47,7 @@ function LoginPage({ onLogin }) {
       <Modal
         title="Log in"
         open={isLoginOpen}
-        onCancel={() => navigate("/shop")}
+        onCancel={handleCancel}
         footer={null}
         centered
         mask={false}

@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { userApi } from '../services/adminService'
+
 import {
   Table,
   App,
@@ -12,6 +14,7 @@ import {
   Descriptions,
   Tag,
 } from 'antd'
+
 import {
   DeleteOutlined,
   EditOutlined,
@@ -20,111 +23,227 @@ import {
 } from '@ant-design/icons'
 
 function UserTable() {
-  const API_URL = `${import.meta.env.VITE_API_URL}/users`
   const { message } = App.useApp()
+
   const [data, setData] = useState([])
   const [loading, setLoading] = useState(false)
   const [selectedUser, setSelectedUser] = useState(null)
   const [editingUser, setEditingUser] = useState(null)
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
+
   const [form] = Form.useForm()
   const [addForm] = Form.useForm()
+
   const [updating, setUpdating] = useState(false)
   const [adding, setAdding] = useState(false)
+
   const [pagination, setPagination] = useState({
     current: 1,
     pageSize: 10,
     total: 0,
     showSizeChanger: true,
-    pageSizeOptions: ['5', '10', '20', '50'],
+    pageSizeOptions: [5, 10, 20, 50],
   })
 
+  const [sorting, setSorting] = useState({
+    field: 'id',
+    order: 'descend',
+  })
+
+  const roleOptions = [
+    { value: 'customer', label: 'Customer' },
+    { value: 'admin', label: 'Admin' },
+  ]
+
+  // Load users
+  const fetchUsers = async (
+    page = 1,
+    pageSize = 10,
+    sorter = sorting
+  ) => {
+    setLoading(true)
+
+    try {
+      const allowedFields = ['id', 'name', 'email', 'role']
+
+      const sortBy = allowedFields.includes(sorter.field)
+        ? sorter.field
+        : 'id'
+
+      const result = await userApi.list({
+        page,
+        perpage: pageSize,
+        sortBy,
+        sortDir: sorter.order === 'ascend' ? 'asc' : 'desc',
+      })
+
+      setData(result.data || [])
+
+      setPagination((previous) => ({
+        ...previous,
+        current: result.current_page || page,
+        pageSize,
+        total: result.total ?? 0,
+      }))
+    } catch (error) {
+      console.error('Failed to load users:', error)
+      message.error(error.message || 'Failed to load users')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchUsers()
+  }, [])
+
+  // View user
   const handleView = (user) => {
     setSelectedUser(user)
   }
 
+  // Open update modal
   const handleUpdate = (user) => {
     setEditingUser(user)
 
     form.setFieldsValue({
       name: user.name || '',
       email: user.email || '',
-      role: user.role || '',
+      role: user.role || 'customer',
     })
   }
 
+  // Delete user
   const handleDelete = async (user) => {
     try {
-      const response = await fetch(`${API_URL}/${user.id}`, {
-        method: 'DELETE',
-      })
-
-      if (!response.ok) {
-        throw new Error('Delete request failed')
-      }
-
-      setData((previousUsers) =>
-        previousUsers.filter((previousUser) => previousUser.id !== user.id)
-      )
-
-      setPagination((previous) => ({
-        ...previous,
-        total: Math.max(previous.total - 1, 0),
-      }))
+      await userApi.remove(user.id)
 
       message.success(`${user.name} was deleted`)
+
+      const nextPage =
+        data.length === 1 && pagination.current > 1
+          ? pagination.current - 1
+          : pagination.current
+
+      await fetchUsers(nextPage, pagination.pageSize)
     } catch (error) {
       console.error('Failed to delete user:', error)
-      message.error('Failed to delete user')
+
+      message.error(
+        error.message || 'Unable to delete this user'
+      )
     }
   }
 
+  // Create user
   const handleCreateSubmit = async (values) => {
     setAdding(true)
 
     try {
-      const formData = new FormData()
-      formData.append('name', values.name)
-      formData.append('email', values.email)
-      formData.append('password', values.password)
-      formData.append('role', values.role)
-
-      const response = await fetch(API_URL, {
-        method: 'POST',
-        body: formData,
+      await userApi.create({
+        name: values.name.trim(),
+        email: values.email.trim(),
+        password: values.password,
+        role: values.role,
       })
 
-      if (!response.ok) {
-        throw new Error('Create request failed')
-      }
-
       message.success('User added successfully')
+
       setIsAddModalOpen(false)
       addForm.resetFields()
-      fetchUsers(pagination.current, pagination.pageSize)
+
+      await fetchUsers(1, pagination.pageSize)
     } catch (error) {
       console.error('Failed to add user:', error)
-      message.error('Failed to add user')
+
+      message.error(
+        error.message || 'Failed to add user'
+      )
     } finally {
       setAdding(false)
     }
   }
 
+  // Update user
+  const handleUpdateSubmit = async (values) => {
+    if (!editingUser) return
+
+    setUpdating(true)
+
+    try {
+      await userApi.update(editingUser.id, {
+        name: values.name.trim(),
+        email: values.email.trim(),
+        role: values.role,
+      })
+
+      message.success('User updated successfully')
+
+      setEditingUser(null)
+      form.resetFields()
+
+      await fetchUsers(
+        pagination.current,
+        pagination.pageSize
+      )
+    } catch (error) {
+      console.error('Failed to update user:', error)
+
+      message.error(
+        error.message || 'Failed to update user'
+      )
+    } finally {
+      setUpdating(false)
+    }
+  }
+
+  // Pagination and sorting
+  const handleTableChange = (newPagination, filters, sorter) => {
+    const nextSorter = {
+      field: sorter.field || 'id',
+      order: sorter.order || 'descend',
+    }
+
+    setSorting(nextSorter)
+
+    fetchUsers(
+      newPagination.current,
+      newPagination.pageSize,
+      nextSorter
+    )
+  }
+
+  // Table columns
   const columns = [
+    {
+      title: 'ID',
+      dataIndex: 'id',
+      key: 'id',
+      width: 70,
+      sorter: true,
+    },
     {
       title: 'Name',
       dataIndex: 'name',
+      key: 'name',
       sorter: true,
     },
     {
       title: 'Email',
       dataIndex: 'email',
+      key: 'email',
       sorter: true,
     },
     {
       title: 'Role',
       dataIndex: 'role',
+      key: 'role',
       sorter: true,
+      render: (role) => (
+        <Tag color={role === 'admin' ? 'red' : 'blue'}>
+          {role === 'admin' ? 'Admin' : 'Customer'}
+        </Tag>
+      ),
     },
     {
       title: 'Action',
@@ -139,6 +258,7 @@ function UserTable() {
           >
             View
           </Button>
+
           <Button
             icon={<EditOutlined />}
             size="small"
@@ -147,6 +267,7 @@ function UserTable() {
           >
             Update
           </Button>
+
           <Popconfirm
             title="Delete this user?"
             description={`Are you sure you want to delete ${record.name}?`}
@@ -169,111 +290,16 @@ function UserTable() {
     },
   ]
 
-  const fetchUsers = async (page = 1, pageSize = 10, sorter = {}) => {
-    setLoading(true)
-
-    try {
-      const skip = (page - 1) * pageSize
-      const sortField = sorter.field || ''
-      const sortOrder =
-        sorter.order === 'ascend'
-          ? 'asc'
-          : sorter.order === 'descend'
-            ? 'desc'
-            : ''
-
-      const params = new URLSearchParams({
-        perpage: String(pageSize),
-      })
-
-      if (sorter.field) {
-        params.set('sortBy', sorter.field)
-        params.set(
-          'sortDir',
-          sorter.order === 'ascend' ? 'asc' : 'desc'
-        )
-      }
-
-      const response = await fetch(`${API_URL}?${params}`)
-      if (!response.ok) {
-        throw new Error('Failed to fetch users')
-      }
-
-      const result = await response.json()
-
-      // Use this if the API returns an array.
-      const users = Array.isArray(result)
-        ? result
-        : result.data || result.users || []
-
-      setData(users)
-
-      setPagination((previous) => ({
-        ...previous,
-        current: page,
-        pageSize,
-        total: result.total || result.meta?.total || users.length,
-      }))
-    } catch (error) {
-      console.error('Failed to fetch users:', error)
-      message.error('Failed to load user data.')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    fetchUsers(pagination.current, pagination.pageSize)
-  }, [])
-
-  const handleTableChange = (newPagination, filters, sorter) => {
-    fetchUsers(newPagination.current, newPagination.pageSize, sorter)
-  }
-
-  const handleUpdateSubmit = async (values) => {
-    setUpdating(true)
-
-    try {
-      const formData = new FormData()
-      formData.append('name', values.name)
-      formData.append('email', values.email)
-      formData.append('role', values.role)
-
-      const response = await fetch(`${API_URL}/${editingUser.id}`, {
-        method: 'PUT',
-        body: formData,
-      })
-
-      if (!response.ok) {
-        const errorText = await response.text()
-        console.error('Update failed:', response.status, errorText)
-        throw new Error('Update request failed')
-      }
-
-      const updatedUser = await response.json()
-
-      setData((previousUsers) =>
-        previousUsers.map((user) =>
-          user.id === updatedUser.id
-            ? { ...user, ...updatedUser }
-            : user
-        )
-      )
-
-      message.success('User updated successfully')
-      setEditingUser(null)
-      form.resetFields()
-    } catch (error) {
-      console.error('Failed to update user:', error)
-      message.error('Failed to update user')
-    } finally {
-      setUpdating(false)
-    }
-  }
-
   return (
     <>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 16 }}>
+      {/* Toolbar */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'flex-end',
+          marginBottom: 16,
+        }}
+      >
         <Button
           type="primary"
           icon={<PlusOutlined />}
@@ -283,6 +309,7 @@ function UserTable() {
         </Button>
       </div>
 
+      {/* User table */}
       <Table
         rowKey="id"
         columns={columns}
@@ -290,8 +317,10 @@ function UserTable() {
         pagination={pagination}
         loading={loading}
         onChange={handleTableChange}
+        scroll={{ x: 750 }}
       />
 
+      {/* Add User Modal */}
       <Modal
         title="Add User"
         open={isAddModalOpen}
@@ -306,12 +335,20 @@ function UserTable() {
           form={addForm}
           layout="vertical"
           onFinish={handleCreateSubmit}
+          initialValues={{ role: 'customer' }}
           style={{ marginTop: 12 }}
         >
           <Form.Item
             label="Name"
             name="name"
-            rules={[{ required: true, message: 'Please enter the name' }]}
+            rules={[
+              {
+                required: true,
+                whitespace: true,
+                message: 'Please enter the name',
+              },
+              { max: 255 },
+            ]}
           >
             <Input placeholder="Enter full name" />
           </Form.Item>
@@ -320,8 +357,14 @@ function UserTable() {
             label="Email"
             name="email"
             rules={[
-              { required: true, message: 'Please enter the email' },
-              { type: 'email', message: 'Please enter a valid email' },
+              {
+                required: true,
+                message: 'Please enter the email',
+              },
+              {
+                type: 'email',
+                message: 'Please enter a valid email',
+              },
             ]}
           >
             <Input placeholder="Enter email address" />
@@ -331,8 +374,14 @@ function UserTable() {
             label="Password"
             name="password"
             rules={[
-              { required: true, message: 'Please enter a password' },
-              { min: 6, message: 'Password must be at least 6 characters' },
+              {
+                required: true,
+                message: 'Please enter a password',
+              },
+              {
+                min: 6,
+                message: 'Password must be at least 6 characters',
+              },
             ]}
           >
             <Input.Password placeholder="Enter password" />
@@ -341,21 +390,33 @@ function UserTable() {
           <Form.Item
             label="Role"
             name="role"
-            initialValue="user"
-            rules={[{ required: true, message: 'Please select a role' }]}
+            rules={[
+              {
+                required: true,
+                message: 'Please select a role',
+              },
+            ]}
           >
-            <Select
-              options={[
-                { value: 'user', label: 'User' },
-                { value: 'admin', label: 'Admin' },
-              ]}
-            />
+            <Select options={roleOptions} />
           </Form.Item>
 
-          <Form.Item style={{ textAlign: 'right', marginBottom: 0, marginTop: 16 }}>
+          <Form.Item
+            style={{
+              textAlign: 'right',
+              marginBottom: 0,
+              marginTop: 16,
+            }}
+          >
             <Space>
-              <Button onClick={() => addForm.resetFields()}>Reset</Button>
-              <Button type="primary" htmlType="submit" loading={adding}>
+              <Button onClick={() => addForm.resetFields()}>
+                Reset
+              </Button>
+
+              <Button
+                type="primary"
+                htmlType="submit"
+                loading={adding}
+              >
                 Save User
               </Button>
             </Space>
@@ -363,6 +424,7 @@ function UserTable() {
         </Form>
       </Modal>
 
+      {/* View User Modal */}
       <Modal
         title="User Details"
         open={selectedUser !== null}
@@ -376,14 +438,6 @@ function UserTable() {
             bordered
             column={1}
             size="middle"
-            labelStyle={{
-              width: '120px',
-              fontWeight: 600,
-              background: '#fafafa',
-            }}
-            contentStyle={{
-              fontWeight: 500,
-            }}
           >
             <Descriptions.Item label="ID">
               {selectedUser.id}
@@ -398,14 +452,27 @@ function UserTable() {
             </Descriptions.Item>
 
             <Descriptions.Item label="Role">
-              <Tag color={selectedUser.role === 'admin' ? 'red' : 'blue'}>
-                {selectedUser.role || 'N/A'}
+              <Tag
+                color={
+                  selectedUser.role === 'admin'
+                    ? 'red'
+                    : 'blue'
+                }
+              >
+                {selectedUser.role === 'admin'
+                  ? 'Admin'
+                  : 'Customer'}
               </Tag>
+            </Descriptions.Item>
+
+            <Descriptions.Item label="Total Orders">
+              {selectedUser.orders?.length ?? 'N/A'}
             </Descriptions.Item>
           </Descriptions>
         )}
       </Modal>
 
+      {/* Update User Modal */}
       <Modal
         title="Update User"
         open={editingUser !== null}
@@ -414,17 +481,24 @@ function UserTable() {
           form.resetFields()
         }}
         footer={null}
+        centered
       >
         <Form
           form={form}
           layout="vertical"
           onFinish={handleUpdateSubmit}
         >
-
           <Form.Item
             label="Name"
             name="name"
-            rules={[{ required: true, message: 'Please enter the name' }]}
+            rules={[
+              {
+                required: true,
+                whitespace: true,
+                message: 'Please enter the name',
+              },
+              { max: 255 },
+            ]}
           >
             <Input />
           </Form.Item>
@@ -433,8 +507,14 @@ function UserTable() {
             label="Email"
             name="email"
             rules={[
-              { required: true, message: 'Please enter the email' },
-              { type: 'email', message: 'Please enter a valid email' },
+              {
+                required: true,
+                message: 'Please enter the email',
+              },
+              {
+                type: 'email',
+                message: 'Please enter a valid email',
+              },
             ]}
           >
             <Input />
@@ -443,24 +523,38 @@ function UserTable() {
           <Form.Item
             label="Role"
             name="role"
-            rules={[{ required: true, message: 'Please select a role' }]}
+            rules={[
+              {
+                required: true,
+                message: 'Please select a role',
+              },
+            ]}
           >
-            <Select
-              options={[
-                { value: 'user', label: 'User' },
-                { value: 'admin', label: 'Admin' },
-              ]}
-            />
+            <Select options={roleOptions} />
           </Form.Item>
 
-          <Form.Item>
+          <Form.Item
+            style={{
+              textAlign: 'right',
+              marginBottom: 0,
+            }}
+          >
             <Space>
+              <Button
+                onClick={() => {
+                  setEditingUser(null)
+                  form.resetFields()
+                }}
+              >
+                Cancel
+              </Button>
+
               <Button
                 type="primary"
                 htmlType="submit"
                 loading={updating}
               >
-                Update user
+                Update User
               </Button>
             </Space>
           </Form.Item>
@@ -471,4 +565,3 @@ function UserTable() {
 }
 
 export default UserTable
-

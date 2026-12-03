@@ -1,4 +1,3 @@
-// import { useLocation, useNavigate } from 'react-router-dom'
 import { useLocation, useNavigate } from 'react-router'
 import { Menu } from 'antd'
 
@@ -9,8 +8,8 @@ import {
   ShopOutlined,
   UserOutlined,
 } from '@ant-design/icons'
-import Logomakeup from '../assets/makeup.png'
 
+import Logomakeup from '../assets/makeup.png'
 
 function Navigation({ isCollapsed }) {
   const location = useLocation()
@@ -18,22 +17,22 @@ function Navigation({ isCollapsed }) {
 
   const menuItems = [
     {
-      key: '/',
+      key: '/admin',
       icon: <HomeOutlined />,
       label: 'Overview',
     },
     {
-      key: '/products',
+      key: '/admin/products',
       icon: <AppstoreOutlined />,
       label: 'Products',
     },
     {
-      key: '/categories',
+      key: '/admin/categories',
       icon: <TagsOutlined />,
       label: 'Categories',
     },
     {
-      key: '/users',
+      key: '/admin/users',
       icon: <UserOutlined />,
       label: 'Users',
     },
@@ -44,8 +43,10 @@ function Navigation({ isCollapsed }) {
     },
   ]
 
-  // Find active key based on current pathname
-  const activeKey = location.pathname
+  const activeKey =
+    location.pathname === '/admin/add-product'
+      ? '/admin/products'
+      : location.pathname
 
   const handleMenuClick = ({ key }) => {
     if (key.startsWith('/')) {
@@ -55,19 +56,36 @@ function Navigation({ isCollapsed }) {
 
   return (
     <div className="nav-container">
-      <div className="brand" onClick={() => navigate('/')} style={{ cursor: 'pointer' }}>
+      <div
+        className="brand"
+        onClick={() => navigate('/admin')}
+        style={{ cursor: 'pointer' }}
+      >
         <span className="brand-mark">
-          <img src={Logomakeup} width={30} alt="" />
+          <img
+            src={Logomakeup}
+            width={30}
+            alt="Prettier logo"
+          />
         </span>
-        {!isCollapsed && <span className="nav-label">Prettier Cosmestic </span>}
+
+        {!isCollapsed && (
+          <span className="nav-label">
+            Prettier Cosmetics
+          </span>
+        )}
       </div>
+
       <Menu
         theme="dark"
         mode="inline"
         selectedKeys={[activeKey]}
         items={menuItems}
         onClick={handleMenuClick}
-        style={{ borderRight: 0, background: 'transparent' }}
+        style={{
+          borderRight: 0,
+          background: 'transparent',
+        }}
       />
     </div>
   )

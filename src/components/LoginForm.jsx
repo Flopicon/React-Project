@@ -1,42 +1,64 @@
-// src/components/LoginForm.jsx
-import React from "react";
-import { LockOutlined, UserOutlined } from "@ant-design/icons";
-import { Button, Checkbox, Flex, Form, Input, message } from "antd";
+import { useState } from "react";
+import {
+  LockOutlined,
+  MailOutlined,
+} from "@ant-design/icons";
+import {
+  Button,
+  Form,
+  Input,
+  message,
+} from "antd";
+import { loginApi } from "../services/authService";
 
 function LoginForm({ onLogin }) {
-  const onFinish = (values) => {
-    const username = values.username?.trim();
-    if (!username) {
-      message.error("Invalid username or password");
-      return;
-    }
+  const [loading, setLoading] = useState(false);
 
-    onLogin({
-      name: username,
-      username,
-      role: "customer",
-      token: "mock-customer-token",
-      isMock: true,
-    });
-  };
+  async function onFinish(values) {
+    setLoading(true);
+
+    try {
+      const user = await loginApi(
+        values.email.trim(),
+        values.password
+      );
+
+      onLogin(user);
+      message.success("Logged in successfully.");
+    } catch (error) {
+      message.error(
+        error.message || "Unable to log in."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
 
   return (
     <Form
       name="login"
-      initialValues={{ remember: true }}
       onFinish={onFinish}
-      autoComplete="off"
+      autoComplete="on"
+      layout="vertical"
     >
       <Form.Item
-        name="username"
+        name="email"
         rules={[
           {
             required: true,
-            message: "Please input your Username!",
+            message: "Please enter your email.",
+          },
+          {
+            type: "email",
+            message: "Please enter a valid email.",
           },
         ]}
       >
-        <Input prefix={<UserOutlined />} placeholder="Username" />
+        <Input
+          prefix={<MailOutlined />}
+          placeholder="Email address"
+          autoComplete="email"
+        />
       </Form.Item>
 
       <Form.Item
@@ -44,29 +66,24 @@ function LoginForm({ onLogin }) {
         rules={[
           {
             required: true,
-            message: "Please input your Password!",
-          },
-          {
-            min: 6,
-            message: "Password must be at least 6 characters!",
+            message: "Please enter your password.",
           },
         ]}
       >
-        <Input.Password prefix={<LockOutlined />} placeholder="Password" />
+        <Input.Password
+          prefix={<LockOutlined />}
+          placeholder="Password"
+          autoComplete="current-password"
+        />
       </Form.Item>
 
       <Form.Item>
-        <Flex justify="space-between" align="center">
-          <Form.Item name="remember" valuePropName="checked" noStyle>
-            <Checkbox>Remember me</Checkbox>
-          </Form.Item>
-
-          <a href="#forgot-password">Forgot password?</a>
-        </Flex>
-      </Form.Item>
-
-      <Form.Item>
-        <Button block type="primary" htmlType="submit">
+        <Button
+          block
+          type="primary"
+          htmlType="submit"
+          loading={loading}
+        >
           Log in
         </Button>
       </Form.Item>
