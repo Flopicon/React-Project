@@ -1,9 +1,13 @@
+
 import { useEffect, useState } from 'react'
+
 import {
   App,
+  Alert,
   Button,
   Descriptions,
   Form,
+  Image,
   Input,
   InputNumber,
   Modal,
@@ -21,6 +25,7 @@ import {
   EyeOutlined,
   InboxOutlined,
   ReloadOutlined,
+  PictureOutlined,
 } from '@ant-design/icons'
 
 import {
@@ -28,7 +33,54 @@ import {
   fetchProductOptions,
 } from '../services/adminService'
 
+import {
+  getProductImageUrl,
+  uploadProductImage,
+} from '../services/productImageService'
+
+import ProductImageUpload from '../components/ProductImageUpload'
+
 const { Title } = Typography
+
+function ProductThumbnail({ image, name, size = 52 }) {
+  const imageUrl = getProductImageUrl(image)
+
+  if (!imageUrl) {
+    return (
+      <div
+        style={{
+          width: size,
+          height: size,
+          display: 'grid',
+          placeItems: 'center',
+          background: '#f5f5f5',
+          border: '1px solid #e5e7eb',
+          borderRadius: 8,
+          color: '#bfbfbf',
+        }}
+      >
+        <PictureOutlined
+          style={{ fontSize: size > 100 ? 40 : 22 }}
+        />
+      </div>
+    )
+  }
+
+  return (
+    <Image
+      src={imageUrl}
+      alt={name || 'Product image'}
+      width={size}
+      height={size}
+      style={{
+        objectFit: 'contain',
+        borderRadius: 8,
+        background: '#fafafa',
+        border: '1px solid #e5e7eb',
+      }}
+    />
+  )
+}
 
 function ProductsPage() {
   const { message } = App.useApp()
@@ -42,6 +94,9 @@ function ProductsPage() {
   const [selected, setSelected] = useState(null)
   const [modalOpen, setModalOpen] = useState(false)
 
+  const [imageFile, setImageFile] = useState(null)
+  const [imageError, setImageError] = useState(null)
+
   const [options, setOptions] = useState({
     categories: [],
     brands: [],
@@ -51,7 +106,6 @@ function ProductsPage() {
 
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState()
-  const [brand, setBrand] = useState()
   const [active, setActive] = useState()
 
   const [sorter, setSorter] = useState({
@@ -85,24 +139,28 @@ function ProductsPage() {
           per_page: pagination.pageSize,
           search: search.trim(),
           category_id: category,
-          brand,
           is_active: active,
           sortBy: sorter.field || 'id',
-          sortDir: sorter.order === 'ascend' ? 'asc' : 'desc',
+          sortDir:
+            sorter.order === 'ascend' ? 'asc' : 'desc',
         })
 
         if (!current) return
 
-        setProducts(response.data)
+        setProducts(response.data || [])
 
         setPagination((previous) => ({
           ...previous,
-          total: response.total,
+          total: response.total ?? 0,
         }))
       } catch (error) {
-        if (current) message.error(error.message)
+        if (current) {
+          message.error(error.message)
+        }
       } finally {
-        if (current) setLoading(false)
+        if (current) {
+          setLoading(false)
+        }
       }
     }
 
@@ -117,7 +175,6 @@ function ProductsPage() {
     pagination.pageSize,
     search,
     category,
-    brand,
     active,
     sorter,
     revision,
@@ -136,6 +193,9 @@ function ProductsPage() {
 
   function openCreate() {
     setEditing(null)
+    setImageFile(null)
+    setImageError(null)
+
     form.resetFields()
 
     form.setFieldsValue({
@@ -150,6 +210,9 @@ function ProductsPage() {
 
   function openEdit(product) {
     setEditing(product)
+    setImageFile(null)
+    setImageError(null)
+
     form.resetFields()
 
     form.setFieldsValue({
@@ -159,7 +222,6 @@ function ProductsPage() {
       category_id: product.category_id,
       brand_id: product.brand_id,
       description: product.description,
-      product_image: product.product_image,
       size_value: product.size_value,
       size_unit: product.size_unit,
       ingredients: product.ingredients,
@@ -177,8 +239,29 @@ function ProductsPage() {
     setModalOpen(true)
   }
 
+  function closeModal() {
+    if (submitting) return
+
+    setModalOpen(false)
+    setEditing(null)
+    setImageFile(null)
+    setImageError(null)
+
+    form.resetFields()
+  }
+
+  function handleImageChange(file) {
+    setImageFile(file)
+    setImageError(null)
+  }
+
   async function saveProduct(values) {
+    if (submitting) return
+
     setSubmitting(true)
+    setImageError(null)
+
+    const isEditing = Boolean(editing)
 
     try {
       const payload = {
@@ -187,28 +270,85 @@ function ProductsPage() {
         brand_id: values.brand_id,
         price: values.price,
         stock: values.stock,
+
         description: values.description || null,
-        product_image: values.product_image || null,
         ingredients: values.ingredients || null,
         how_to_use: values.how_to_use || null,
+
         size_value: values.size_value ?? null,
         size_unit: values.size_unit || null,
+
         skin_type_ids: values.skin_type_ids || [],
         skin_concern_ids: values.skin_concern_ids || [],
       }
 
+      let savedProduct
+
       if (editing) {
-        await productApi.update(editing.id, payload)
+        savedProduct = await productApi.update(
+          editing.id,
+          payload
+        )
       } else {
-        await productApi.create(payload)
+        savedProduct = await productApi.create(payload)
+      }
+
+      if (!savedProduct?.id) {
+        throw new Error(
+          'Invalid product response from the server.'
+        )
+      }
+
+      // Keep the saved product ID so retrying an image
+      // upload cannot create a duplicate product.
+      setEditing(savedProduct)
+
+      if (imageFile) {
+        try {
+          const imageResult = await uploadProductImage(
+            savedProduct.id,
+            imageFile
+          )
+
+          savedProduct = {
+            ...savedProduct,
+            product_image: imageResult.product_image,
+          }
+
+          setEditing(savedProduct)
+        } catch (error) {
+          setImageError(
+            'Product details were saved, but the image ' +
+              'upload failed. Click Save Product to retry. ' +
+              error.message
+          )
+
+          message.warning(
+            'Product saved, but image upload failed.'
+          )
+
+          refresh()
+          return
+        }
       }
 
       message.success(
-        editing ? 'Product updated' : 'Product created'
+        isEditing
+          ? 'Product updated successfully'
+          : 'Product created successfully'
       )
 
       setModalOpen(false)
+      setEditing(null)
+      setImageFile(null)
+      setImageError(null)
+
       form.resetFields()
+
+      if (!isEditing) {
+        resetPage()
+      }
+
       refresh()
     } catch (error) {
       const fields = Object.entries(
@@ -218,9 +358,13 @@ function ProductsPage() {
         errors,
       }))
 
-      if (fields.length) form.setFields(fields)
+      if (fields.length) {
+        form.setFields(fields)
+      }
 
-      message.error(error.message)
+      message.error(
+        error.message || 'Unable to save product'
+      )
     } finally {
       setSubmitting(false)
     }
@@ -246,27 +390,44 @@ function ProductsPage() {
     {
       title: 'ID',
       dataIndex: 'id',
+      key: 'id',
       width: 65,
       sorter: true,
     },
     {
       title: 'Product',
       dataIndex: 'name',
+      key: 'name',
       sorter: true,
+      render: (name, product) => (
+        <Space size={12}>
+          <ProductThumbnail
+            image={product.product_image}
+            name={name}
+          />
+
+          <span style={{ fontWeight: 500 }}>
+            {name}
+          </span>
+        </Space>
+      ),
     },
     {
       title: 'Brand',
+      key: 'brand',
       render: (_, product) =>
-        product.brand?.name || '—',
+        product.brand?.name || 'N/A',
     },
     {
       title: 'Category',
+      key: 'category',
       render: (_, product) =>
-        product.category?.name || '—',
+        product.category?.name || 'N/A',
     },
     {
       title: 'Stock',
       dataIndex: 'stock',
+      key: 'stock',
       sorter: true,
       render: (stock) => (
         <Tag color={stock > 0 ? 'green' : 'red'}>
@@ -277,6 +438,7 @@ function ProductsPage() {
     {
       title: 'Price',
       dataIndex: 'price',
+      key: 'price',
       sorter: true,
       render: (price) =>
         `$${Number(price).toFixed(2)}`,
@@ -284,6 +446,7 @@ function ProductsPage() {
     {
       title: 'Status',
       dataIndex: 'is_active',
+      key: 'is_active',
       render: (value) => (
         <Tag color={value ? 'green' : 'default'}>
           {value ? 'Active' : 'Archived'}
@@ -292,6 +455,7 @@ function ProductsPage() {
     },
     {
       title: 'Actions',
+      key: 'actions',
       render: (_, product) => (
         <Space wrap>
           <Button
@@ -316,7 +480,9 @@ function ProductsPage() {
                 ? 'Archive this product?'
                 : 'Restore this product?'
             }
-            onConfirm={() => changeAvailability(product)}
+            onConfirm={() =>
+              changeAvailability(product)
+            }
           >
             <Button
               type="link"
@@ -327,7 +493,9 @@ function ProductsPage() {
                   : <ReloadOutlined />
               }
             >
-              {product.is_active ? 'Archive' : 'Restore'}
+              {product.is_active
+                ? 'Archive'
+                : 'Restore'}
             </Button>
           </Popconfirm>
         </Space>
@@ -398,7 +566,7 @@ function ProductsPage() {
         columns={columns}
         dataSource={products}
         loading={loading}
-        scroll={{ x: 1000 }}
+        scroll={{ x: 1100 }}
         pagination={{
           ...pagination,
           showSizeChanger: true,
@@ -418,24 +586,59 @@ function ProductsPage() {
         }}
       />
 
+      {/* Add / Edit Product Modal */}
       <Modal
-        title={editing ? 'Edit Product' : 'Add Product'}
+        title={
+          editing ? 'Edit Product' : 'Add Product'
+        }
         open={modalOpen}
-        onCancel={() => setModalOpen(false)}
+        onCancel={closeModal}
         onOk={() => form.submit()}
         confirmLoading={submitting}
+        closable={!submitting}
+        maskClosable={!submitting}
+        cancelButtonProps={{
+          disabled: submitting,
+        }}
         okText="Save Product"
         width={680}
+        forceRender
       >
+        {imageError && (
+          <Alert
+            type="warning"
+            showIcon
+            message="Image upload incomplete"
+            description={imageError}
+            style={{ marginBottom: 16 }}
+          />
+        )}
+
         <Form
           form={form}
           layout="vertical"
           onFinish={saveProduct}
+          disabled={submitting}
         >
+          <Form.Item label="Product Image">
+            <ProductImageUpload
+              currentImage={editing?.product_image}
+              file={imageFile}
+              onChange={handleImageChange}
+              disabled={submitting}
+            />
+          </Form.Item>
+
           <Form.Item
             name="name"
             label="Product Name"
-            rules={[{ required: true, max: 255 }]}
+            rules={[
+              {
+                required: true,
+                whitespace: true,
+              },
+              { max: 255 },
+            ]}
           >
             <Input />
           </Form.Item>
@@ -456,11 +659,13 @@ function ProductsPage() {
             <Select options={options.brands} />
           </Form.Item>
 
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
-            gap: 16,
-          }}>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr',
+              gap: 16,
+            }}
+          >
             <Form.Item
               name="price"
               label="Price ($)"
@@ -491,6 +696,42 @@ function ProductsPage() {
             <Form.Item
               name="size_value"
               label="Size"
+              dependencies={['size_unit']}
+              rules={[
+                ({ getFieldValue }) => ({
+                  validator(_, value) {
+                    const unit =
+                      getFieldValue('size_unit')
+
+                    const hasValue =
+                      value !== undefined &&
+                      value !== null &&
+                      value !== ''
+
+                    if (Boolean(unit) !== hasValue) {
+                      return Promise.reject(
+                        new Error(
+                          'Size and unit must be provided together.'
+                        )
+                      )
+                    }
+
+                    if (
+                      unit === 'pcs' &&
+                      hasValue &&
+                      !Number.isInteger(Number(value))
+                    ) {
+                      return Promise.reject(
+                        new Error(
+                          'Pieces must be a whole number.'
+                        )
+                      )
+                    }
+
+                    return Promise.resolve()
+                  },
+                }),
+              ]}
             >
               <InputNumber
                 stringMode
@@ -519,6 +760,7 @@ function ProductsPage() {
           <Form.Item
             name="skin_type_ids"
             label="Suitable Skin Types"
+            rules={[{ type: 'array', max: 5 }]}
           >
             <Select
               mode="multiple"
@@ -529,19 +771,12 @@ function ProductsPage() {
           <Form.Item
             name="skin_concern_ids"
             label="Skin Concerns"
+            rules={[{ type: 'array', max: 9 }]}
           >
             <Select
               mode="multiple"
               options={options.skinConcerns}
             />
-          </Form.Item>
-
-          <Form.Item
-            name="product_image"
-            label="Image Path / URL"
-            rules={[{ max: 255 }]}
-          >
-            <Input />
           </Form.Item>
 
           <Form.Item
@@ -570,6 +805,7 @@ function ProductsPage() {
         </Form>
       </Modal>
 
+      {/* Product Details Modal */}
       <Modal
         title="Product Details"
         open={Boolean(selected)}
@@ -578,65 +814,104 @@ function ProductsPage() {
         width={640}
       >
         {selected && (
-          <Descriptions bordered column={1}>
-            <Descriptions.Item label="ID">
-              {selected.id}
-            </Descriptions.Item>
+          <>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'center',
+                marginBottom: 24,
+              }}
+            >
+              <ProductThumbnail
+                image={selected.product_image}
+                name={selected.name}
+                size={200}
+              />
+            </div>
 
-            <Descriptions.Item label="Name">
-              {selected.name}
-            </Descriptions.Item>
+            <Descriptions bordered column={1}>
+              <Descriptions.Item label="ID">
+                {selected.id}
+              </Descriptions.Item>
 
-            <Descriptions.Item label="Brand">
-              {selected.brand?.name || '—'}
-            </Descriptions.Item>
+              <Descriptions.Item label="Name">
+                {selected.name}
+              </Descriptions.Item>
 
-            <Descriptions.Item label="Category">
-              {selected.category?.name || '—'}
-            </Descriptions.Item>
+              <Descriptions.Item label="Brand">
+                {selected.brand?.name || 'N/A'}
+              </Descriptions.Item>
 
-            <Descriptions.Item label="Price">
-              ${Number(selected.price).toFixed(2)}
-            </Descriptions.Item>
+              <Descriptions.Item label="Category">
+                {selected.category?.name || 'N/A'}
+              </Descriptions.Item>
 
-            <Descriptions.Item label="Stock">
-              {selected.stock}
-            </Descriptions.Item>
+              <Descriptions.Item label="Price">
+                ${Number(selected.price).toFixed(2)}
+              </Descriptions.Item>
 
-            <Descriptions.Item label="Size">
-              {selected.size_value
-                ? `${selected.size_value} ${selected.size_unit}`
-                : '—'}
-            </Descriptions.Item>
+              <Descriptions.Item label="Stock">
+                {selected.stock}
+              </Descriptions.Item>
 
-            <Descriptions.Item label="Skin Types">
-              {(selected.skin_types || []).map((item) => (
-                <Tag key={item.id}>{item.name}</Tag>
-              ))}
-            </Descriptions.Item>
+              <Descriptions.Item label="Size">
+                {selected.size_value
+                  ? `${selected.size_value} ${selected.size_unit}`
+                  : 'N/A'}
+              </Descriptions.Item>
 
-            <Descriptions.Item label="Skin Concerns">
-              {(selected.skin_concerns || []).map((item) => (
-                <Tag key={item.id}>{item.name}</Tag>
-              ))}
-            </Descriptions.Item>
+              <Descriptions.Item label="Skin Types">
+                {(selected.skin_types || []).map(
+                  (item) => (
+                    <Tag key={item.id}>
+                      {item.name}
+                    </Tag>
+                  )
+                )}
 
-            <Descriptions.Item label="Description">
-              {selected.description || '—'}
-            </Descriptions.Item>
+                {!selected.skin_types?.length && 'N/A'}
+              </Descriptions.Item>
 
-            <Descriptions.Item label="Ingredients">
-              {selected.ingredients || '—'}
-            </Descriptions.Item>
+              <Descriptions.Item label="Skin Concerns">
+                {(selected.skin_concerns || []).map(
+                  (item) => (
+                    <Tag key={item.id}>
+                      {item.name}
+                    </Tag>
+                  )
+                )}
 
-            <Descriptions.Item label="How to Use">
-              {selected.how_to_use || '—'}
-            </Descriptions.Item>
+                {!selected.skin_concerns?.length &&
+                  'N/A'}
+              </Descriptions.Item>
 
-            <Descriptions.Item label="Status">
-              {selected.is_active ? 'Active' : 'Archived'}
-            </Descriptions.Item>
-          </Descriptions>
+              <Descriptions.Item label="Description">
+                {selected.description || 'N/A'}
+              </Descriptions.Item>
+
+              <Descriptions.Item label="Ingredients">
+                {selected.ingredients || 'N/A'}
+              </Descriptions.Item>
+
+              <Descriptions.Item label="How to Use">
+                {selected.how_to_use || 'N/A'}
+              </Descriptions.Item>
+
+              <Descriptions.Item label="Status">
+                <Tag
+                  color={
+                    selected.is_active
+                      ? 'green'
+                      : 'default'
+                  }
+                >
+                  {selected.is_active
+                    ? 'Active'
+                    : 'Archived'}
+                </Tag>
+              </Descriptions.Item>
+            </Descriptions>
+          </>
         )}
       </Modal>
     </div>
