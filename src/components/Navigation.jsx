@@ -7,6 +7,7 @@ import {
   HomeOutlined,
   ShopOutlined,
   UserOutlined,
+  ShoppingCartOutlined,
 } from '@ant-design/icons'
 
 import Logomakeup from '../assets/makeup.png'
@@ -32,6 +33,11 @@ function Navigation({ isCollapsed }) {
       label: 'Categories',
     },
     {
+      key: '/admin/orders',
+      icon: <ShoppingCartOutlined />,
+      label: 'Orders & Payments',
+    },
+    {
       key: '/admin/users',
       icon: <UserOutlined />,
       label: 'Users',
@@ -48,7 +54,7 @@ function Navigation({ isCollapsed }) {
       ? '/admin/products'
       : location.pathname
 
-  const handleMenuClick = ({ key }) => {
+  function handleMenuClick({ key }) {
     if (key.startsWith('/')) {
       navigate(key)
     }

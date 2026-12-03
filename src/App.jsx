@@ -1,16 +1,28 @@
 import { useEffect, useState } from "react";
-import { Navigate, Route, Routes, Outlet, useLocation } from "react-router";
+
+import {
+  Navigate,
+  Route,
+  Routes,
+  Outlet,
+  useLocation,
+} from "react-router";
+
 import { Spin, Result, Button } from "antd";
 
 import { starterProducts } from "./data/products.js";
-import { fetchCurrentUser, logoutApi } from "./services/authService";
+
+import {
+  fetchCurrentUser,
+  logoutApi,
+} from "./services/authService";
 
 import HomePage from "./pages/HomePage.jsx";
 import ProductsPage from "./pages/ProductsPage.jsx";
-import AddProductPage from "./pages/AddProductPage.jsx";
-import NotFoundPage from "./pages/NotFoundPage.jsx";
-import UserPage from "./pages/UserPage.jsx";
 import CategoriesPage from "./pages/CategoriesPage.jsx";
+import UserPage from "./pages/UserPage.jsx";
+import OrdersPage from "./pages/OrdersPage.jsx";
+import NotFoundPage from "./pages/NotFoundPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 
 import Shop from "./pages/User/Shop.jsx";
@@ -55,7 +67,7 @@ function RequireAuth({ user, role }) {
 }
 
 function App() {
-  const [products, setProducts] = useState(starterProducts);
+  const [products] = useState(starterProducts);
   const [user, setUser] = useState(loadSavedUser);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [authError, setAuthError] = useState(null);
@@ -72,14 +84,26 @@ function App() {
 
       try {
         if (saved?.token) {
-          const currentUser = await fetchCurrentUser(saved.token);
+          const currentUser = await fetchCurrentUser(
+            saved.token
+          );
 
-          if (active) setUser(currentUser);
+          if (active) {
+            localStorage.setItem(
+              USER_STORAGE_KEY,
+              JSON.stringify(currentUser)
+            );
+
+            setUser(currentUser);
+          }
         }
       } catch (error) {
         if (!active) return;
 
-        if (error.status === 401 || error.status === 403) {
+        if (
+          error.status === 401 ||
+          error.status === 403
+        ) {
           localStorage.removeItem(USER_STORAGE_KEY);
           setUser(null);
         } else {
@@ -97,21 +121,12 @@ function App() {
     };
   }, []);
 
-  useEffect(() => {
-    if (checkingAuth || authError) return;
-
-    if (user) {
-      localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
-    } else {
-      localStorage.removeItem(USER_STORAGE_KEY);
-    }
-  }, [user, checkingAuth, authError]);
-
-  function addProduct(newProduct) {
-    setProducts((previous) => [...previous, newProduct]);
-  }
-
   function handleLogin(userData) {
+    localStorage.setItem(
+      USER_STORAGE_KEY,
+      JSON.stringify(userData)
+    );
+
     setUser(userData);
   }
 
@@ -121,7 +136,10 @@ function App() {
         await logoutApi(user.token);
       }
     } catch (error) {
-      console.error("Token revocation failed:", error.message);
+      console.error(
+        "Token revocation failed:",
+        error.message
+      );
     } finally {
       localStorage.removeItem(USER_STORAGE_KEY);
       setUser(null);
@@ -130,11 +148,13 @@ function App() {
 
   if (checkingAuth) {
     return (
-      <div style={{
-        minHeight: "100vh",
-        display: "grid",
-        placeItems: "center",
-      }}>
+      <div
+        style={{
+          minHeight: "100vh",
+          display: "grid",
+          placeItems: "center",
+        }}
+      >
         <Spin size="large" />
       </div>
     );
@@ -147,7 +167,9 @@ function App() {
         title="Unable to verify your session"
         subTitle={authError}
         extra={
-          <Button onClick={() => window.location.reload()}>
+          <Button
+            onClick={() => window.location.reload()}
+          >
             Retry
           </Button>
         }
@@ -155,45 +177,82 @@ function App() {
     );
   }
 
-  const customer = user?.role === "customer" ? user : null;
+  const customer =
+    user?.role === "customer" ? user : null;
 
   return (
-    <CartProvider user={customer} authToken={customer?.token}>
+    <CartProvider
+      user={customer}
+      authToken={customer?.token}
+    >
       <Routes>
-        <Route path="/" element={<Navigate to="/shop" replace />} />
+        <Route
+          path="/"
+          element={<Navigate to="/shop" replace />}
+        />
 
         <Route
           path="/login"
-          element={<Navigate to="/shop/login" replace />}
+          element={
+            <Navigate to="/shop/login" replace />
+          }
         />
 
-        {/* ADMIN — PROTECTED */}
-        <Route element={<RequireAuth user={user} role="admin" />}>
+        {/* Protected Admin Routes */}
+        <Route
+          element={
+            <RequireAuth user={user} role="admin" />
+          }
+        >
           <Route
             path="/admin"
-            element={<MainLayout onLogout={handleLogout} />}
+            element={
+              <MainLayout onLogout={handleLogout} />
+            }
           >
-            <Route index element={<HomePage products={products} />} />
+            <Route index element={<HomePage />} />
 
             <Route
               path="products"
-              element={<ProductsPage products={products} />}
+              element={<ProductsPage />}
             />
 
             <Route
               path="add-product"
-              element={<AddProductPage onAddProduct={addProduct} />}
+              element={
+                <Navigate
+                  to="/admin/products"
+                  replace
+                />
+              }
             />
 
-            <Route path="users" element={<UserPage />} />
-            <Route path="categories" element={<CategoriesPage />} />
+            <Route
+              path="categories"
+              element={<CategoriesPage />}
+            />
+
+            <Route
+              path="users"
+              element={<UserPage />}
+            />
+
+            <Route
+              path="orders"
+              element={<OrdersPage />}
+            />
           </Route>
         </Route>
 
-        {/* SHOP — PUBLIC */}
-        <Route element={
-          <ShopLayout user={user} onLogout={handleLogout} />
-        }>
+        {/* Public Storefront */}
+        <Route
+          element={
+            <ShopLayout
+              user={user}
+              onLogout={handleLogout}
+            />
+          }
+        >
           <Route
             path="/shop"
             element={<Shop products={products} />}
@@ -201,7 +260,9 @@ function App() {
 
           <Route
             path="/shop/products"
-            element={<ShopProductsPage products={products} />}
+            element={
+              <ShopProductsPage products={products} />
+            }
           />
 
           <Route
@@ -216,12 +277,19 @@ function App() {
 
           <Route
             path="/shop/login"
-            element={<LoginPage onLogin={handleLogin} />}
+            element={
+              <LoginPage onLogin={handleLogin} />
+            }
           />
 
-          {/* CUSTOMER — PROTECTED */}
+          {/* Protected Customer Routes */}
           <Route
-            element={<RequireAuth user={user} role="customer" />}
+            element={
+              <RequireAuth
+                user={user}
+                role="customer"
+              />
+            }
           >
             <Route
               path="/shop/checkout"
@@ -245,7 +313,10 @@ function App() {
           </Route>
         </Route>
 
-        <Route path="*" element={<NotFoundPage />} />
+        <Route
+          path="*"
+          element={<NotFoundPage />}
+        />
       </Routes>
     </CartProvider>
   );

@@ -1,5 +1,11 @@
 import { useState } from 'react'
-import { Layout, Breadcrumb, Typography, Button } from 'antd'
+import {
+  Layout,
+  Breadcrumb,
+  Typography,
+  Button,
+} from 'antd'
+
 import { LogoutOutlined } from '@ant-design/icons'
 import { Link, Outlet, useLocation } from 'react-router'
 
@@ -16,6 +22,7 @@ function MainLayout({ onLogout }) {
     '/admin': ['Overview'],
     '/admin/products': ['Products'],
     '/admin/categories': ['Categories'],
+    '/admin/orders': ['Orders & Payments'],
     '/admin/users': ['Users'],
     '/admin/add-product': ['Products', 'Add Product'],
   }
