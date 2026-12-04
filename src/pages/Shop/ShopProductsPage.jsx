@@ -11,7 +11,7 @@ import {
   Space,
   Tag,
   Typography,
-  message,
+  App,
 } from "antd";
 import { SearchOutlined, ShoppingCartOutlined } from "@ant-design/icons";
 import { useCart } from "../../context/CartContext";
@@ -20,23 +20,19 @@ const { Title, Text } = Typography;
 
 const PINK = "#ed6a73";
 
-const SKIN_TYPE_FILTERS = [
-  "All",
-  "All Skin Type",
-  "Oily Skin",
-  "Sensitive Skin",
-  "Dry Skin",
-  "Combination Skin",
-];
+
 
 export default function ShopProductsPage({ products = [] }) {
-  const { addItem } = useCart();
+  const { addItem, loading, merging, updating } = useCart();
+  const { message } = App.useApp();
   const [search, setSearch] = useState("");
   const [skinFilter, setSkinFilter] = useState("All");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [sortOrder, setSortOrder] = useState("none");
 
   const safeProducts = Array.isArray(products) ? products : [];
+
+  const skinOptions = useMemo(() => ["All", ...new Set(safeProducts.flatMap(p => p.skinTypes || []))], [safeProducts]);
 
   const categoryOptions = useMemo(() => {
     const unique = new Set(
@@ -57,9 +53,9 @@ export default function ShopProductsPage({ products = [] }) {
         p.brand?.toLowerCase().includes(q) ||
         p.description?.toLowerCase().includes(q);
 
-      const skin = (p.skin_type || "All Skin Type").toLowerCase();
+      const skins = (p.skinTypes || []).map(s => s.toLowerCase());
       const matchesSkin =
-        skinFilter === "All" || skin === skinFilter.toLowerCase();
+        skinFilter === "All" || skins.includes(skinFilter.toLowerCase());
 
       const cat = (p.category_name || p.category || "").toLowerCase();
       const matchesCat =
@@ -91,8 +87,8 @@ export default function ShopProductsPage({ products = [] }) {
         name: product.name,
         description: product.description || "",
         price: Number(product.price || 0),
-        stock: Number(product.stock ?? product.quantity ?? 10),
-        image: product.product_image || product.image || "",
+        stock: Number(product.stock ?? 0),
+        image: product.image || "",
       },
       1
     );
@@ -173,7 +169,7 @@ export default function ShopProductsPage({ products = [] }) {
                 style={{ width: "100%" }}
               >
                 <Space direction="vertical" style={{ width: "100%" }} size={6}>
-                  {SKIN_TYPE_FILTERS.map((item) => (
+                  {skinOptions.map((item) => (
                     <Radio
                       key={item}
                       value={item}
@@ -265,7 +261,7 @@ export default function ShopProductsPage({ products = [] }) {
           ) : (
             <Row gutter={[20, 20]}>
               {filteredProducts.map((product) => {
-                const stock = Number(product.stock ?? product.quantity ?? 10);
+                const stock = Number(product.stock ?? 0);
                 const outOfStock = stock <= 0;
 
                 return (
@@ -292,9 +288,7 @@ export default function ShopProductsPage({ products = [] }) {
                         >
                           <img
                             src={
-                              product.product_image ||
-                              product.image ||
-                              "https://via.placeholder.com/180?text=Prettier"
+                              product.image || "/image/product-placeholder.svg"
                             }
                             alt={product.name}
                             style={{
@@ -347,7 +341,7 @@ export default function ShopProductsPage({ products = [] }) {
                         type="primary"
                         block
                         icon={<ShoppingCartOutlined />}
-                        disabled={outOfStock}
+                        disabled={outOfStock || loading || merging || updating}
                         onClick={() => handleAdd(product)}
                         style={{
                           backgroundColor: outOfStock ? undefined : "#f48fb1",

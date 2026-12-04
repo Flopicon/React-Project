@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useCart } from "../../context/CartContext";
 
 import {
   Typography,
@@ -19,8 +20,6 @@ import {
 import {
   SearchOutlined,
   ShoppingCartOutlined,
-  HeartOutlined,
-  StarFilled,
 } from "@ant-design/icons";
 
 import banner1 from "../../assets/banner1.png";
@@ -32,7 +31,7 @@ const { Title, Text } = Typography;
 function Shop({ products }) {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
-  const [cartCount, setCartCount] = useState(0);
+  const { addItem, loading, merging, updating } = useCart();
 
   // =========================
   // FILTER PRODUCTS
@@ -53,8 +52,8 @@ function Shop({ products }) {
   // ADD TO CART
   // =========================
 
-  function handleAddToCart() {
-    setCartCount((count) => count + 1);
+  async function handleAddToCart(product) {
+    await addItem(product, 1);
   }
 
   const bestSellers = filteredProducts.slice(0, 6);
@@ -75,7 +74,7 @@ function Shop({ products }) {
         .shop-page {
           padding: 30px 50px 60px;
           background: #ffffff;
-          min-height: 500vh;
+          min-height: 100vh;
         }
 
 
@@ -128,7 +127,7 @@ function Shop({ products }) {
         .shop-section {
           margin-bottom: 50px;
         }
-          
+
 
 
         /* =========================
@@ -234,7 +233,7 @@ function Shop({ products }) {
       ===================================================== */}
 
       <div className="shop-page">
-        
+
         {/* =========================
             BANNER
         ========================= */}
@@ -261,11 +260,11 @@ function Shop({ products }) {
         <section className="shop-section">
           <Row justify="space-between" align="middle">
             <Col>
-              <Title level={3}>Best Sellers</Title>
+              <Title level={3}>Featured Products</Title>
             </Col>
 
             <Col>
-              <Tag color="pink">Popular Products</Tag>
+              <Tag color="pink">Featured</Tag>
             </Col>
           </Row>
 
@@ -280,20 +279,12 @@ function Shop({ products }) {
                   cover={
                     <div className="product-image-wrapper">
                       <img
-                        src={product.image}
+                        src={product.image || "/image/product-placeholder.svg"}
                         alt={product.name}
                         className="product-image"
                       />
                     </div>
                   }
-                  actions={[
-                    <HeartOutlined key="heart" />,
-
-                    <ShoppingCartOutlined
-                      key="cart"
-                      onClick={handleAddToCart}
-                    />,
-                  ]}
                 >
                   <Space
                     direction="vertical"
@@ -308,7 +299,7 @@ function Shop({ products }) {
                       </Col>
 
                       <Col>
-                        <Text type="secondary">{product.sold || 0} sold</Text>
+                        <Text type="secondary">{product.stock > 0 ? `${product.stock} in stock` : "Out of stock"}</Text>
                       </Col>
                     </Row>
 
@@ -318,15 +309,7 @@ function Shop({ products }) {
 
                     <Text type="secondary">{product.description}</Text>
 
-                    <Space>
-                      <StarFilled
-                        style={{
-                          color: "#e9cb09",
-                        }}
-                      />
 
-                      <Text>5.0</Text>
-                    </Space>
 
                     <Text strong className="product-price">
                       ${product.price}
@@ -336,7 +319,8 @@ function Shop({ products }) {
                       type="primary"
                       block
                       icon={<ShoppingCartOutlined />}
-                      onClick={handleAddToCart}
+                      onClick={() => handleAddToCart(product)}
+                      disabled={product.stock <= 0 || loading || merging || updating}
                     >
                       Add to Cart
                     </Button>
@@ -374,20 +358,12 @@ function Shop({ products }) {
                     cover={
                       <div className="product-image-wrapper">
                         <img
-                          src={product.image}
+                          src={product.image || "/image/product-placeholder.svg"}
                           alt={product.name}
                           className="product-image"
                         />
                       </div>
                     }
-                    actions={[
-                      <HeartOutlined key="heart" />,
-
-                      <ShoppingCartOutlined
-                        key="cart"
-                        onClick={handleAddToCart}
-                      />,
-                    ]}
                   >
                     <Space
                       direction="vertical"
@@ -402,7 +378,7 @@ function Shop({ products }) {
                         </Col>
 
                         <Col>
-                          <Text type="secondary">{product.sold || 0} sold</Text>
+                          <Text type="secondary">{product.stock > 0 ? `${product.stock} in stock` : "Out of stock"}</Text>
                         </Col>
                       </Row>
 
@@ -412,15 +388,7 @@ function Shop({ products }) {
 
                       <Text type="secondary">{product.description}</Text>
 
-                      <Space>
-                        <StarFilled
-                          style={{
-                            color: "#e9cb09",
-                          }}
-                        />
 
-                        <Text>5.0</Text>
-                      </Space>
 
                       <Text strong className="product-price">
                         ${product.price}
@@ -430,7 +398,8 @@ function Shop({ products }) {
                         type="primary"
                         block
                         icon={<ShoppingCartOutlined />}
-                        onClick={handleAddToCart}
+                        onClick={() => handleAddToCart(product)}
+                        disabled={product.stock <= 0 || loading || merging || updating}
                       >
                         Add to Cart
                       </Button>

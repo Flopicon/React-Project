@@ -1,6 +1,14 @@
-// src/context/CartContext.jsx
-import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { message } from "antd";
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+
+import { App } from "antd";
+
 import {
   fetchAccountCart,
   syncAccountCartItem,
@@ -9,24 +17,34 @@ import {
 } from "../services/cartCheckoutService";
 
 const GUEST_CART_KEY = "prettier_guest_cart_v1";
-const DELIVERY_FEE = 1.0;
+const DELIVERY_FEE = 1;
 
 const CartContext = createContext(null);
 
 function normalizeItem(raw) {
-  const price = Number(raw.price ?? 0);
+  const stock = Number(raw.stock ?? 0);
   const quantity = Math.max(1, Number(raw.quantity ?? 1));
-  const maxStock =
-    raw.stock !== undefined && raw.stock !== null ? Number(raw.stock) : Infinity;
 
   return {
-    productId: raw.productId ?? raw.id ?? raw.product_id,
-    name: raw.name ?? "Untitled Product",
-    price,
-    quantity: Math.min(quantity, maxStock > 0 ? maxStock : quantity),
-    stock: maxStock,
+    cartItemId: raw.cartItemId ?? null,
+    productId: raw.productId ?? raw.product_id ?? raw.id,
+    name: raw.name ?? "Unavailable product",
+    description: raw.description ?? "",
+    price: Number(raw.price ?? 0),
+    quantity,
+    stock,
     image: raw.image ?? raw.product_image ?? "",
-    isMock: Boolean(raw.isMock),
+    availabilityStatus:
+      raw.availabilityStatus ??
+      (stock <= 0
+        ? "out_of_stock"
+        : quantity > stock
+        ? "insufficient_stock"
+        : "available"),
+    canCheckout:
+      raw.canCheckout ??
+      (stock > 0 && quantity <= stock),
+    isMock: false,
   };
 }
 
@@ -34,69 +52,114 @@ function readGuestCart() {
   try {
     const saved = localStorage.getItem(GUEST_CART_KEY);
     const parsed = saved ? JSON.parse(saved) : [];
-    return Array.isArray(parsed) ? parsed.map(normalizeItem) : [];
+
+    return Array.isArray(parsed)
+      ? parsed.map(normalizeItem)
+      : [];
   } catch {
     return [];
   }
 }
 
-export function CartProvider({ user, authToken, onMergeComplete, children }) {
-  const [items, setItems] = useState(() => readGuestCart());
-  const [loading, setLoading] = useState(false);
+function saveGuestCart(items) {
+  localStorage.setItem(
+    GUEST_CART_KEY,
+    JSON.stringify(items)
+  );
+}
+
+export function CartProvider({
+  user,
+  authToken,
+  onMergeComplete,
+  children,
+}) {
+  const { message } = App.useApp();
+
+  const isAuthenticated = Boolean(user && authToken);
+  const sessionKey = isAuthenticated
+    ? authToken
+    : "guest";
+
+  const [items, setItems] = useState(() =>
+    isAuthenticated ? [] : readGuestCart()
+  );
+
+  const [readySession, setReadySession] = useState(
+    isAuthenticated ? null : "guest"
+  );
+
+  const [loading, setLoading] = useState(isAuthenticated);
   const [merging, setMerging] = useState(false);
+  const [updating, setUpdating] = useState(false);
   const [mergeError, setMergeError] = useState(null);
   const [serverTotals, setServerTotals] = useState(null);
 
-  const isAuthenticated = Boolean(user);
+  const busyRef = useRef(false);
+  const sessionRef = useRef(sessionKey);
 
-  // Persist guest cart locally when unauthenticated
-  useEffect(() => {
-    if (!isAuthenticated) {
-      try {
-        localStorage.setItem(GUEST_CART_KEY, JSON.stringify(items));
-      } catch {
-        // Ignore storage quota errors
-      }
-    }
-  }, [items, isAuthenticated]);
+  sessionRef.current = sessionKey;
 
-  // Load account cart on login and merge any existing guest cart items
+  function applyCart(cart) {
+    setItems((cart.items || []).map(normalizeItem));
+    setServerTotals(cart.totals || null);
+  }
+
+  // Load the correct cart whenever the session changes.
   useEffect(() => {
     let active = true;
 
-    async function initAuthenticatedCart() {
+    async function initializeCart() {
+      setReadySession(null);
+      setMergeError(null);
+      setServerTotals(null);
+      setUpdating(false);
+
       if (!isAuthenticated) {
-        setServerTotals(null);
-        setMergeError(null);
         setItems(readGuestCart());
+        setLoading(false);
+        setMerging(false);
+        setReadySession("guest");
         return;
       }
 
+      setItems([]);
       setLoading(true);
-      setMergeError(null);
-      const guestItems = readGuestCart();
 
       try {
-        let nextCart = await fetchAccountCart(authToken);
+        let cart = await fetchAccountCart(authToken);
+
+        if (!active) return;
+
+        applyCart(cart);
+
+        const guestItems = readGuestCart();
 
         if (guestItems.length > 0) {
           setMerging(true);
-          const merged = await mergeGuestCartApi(guestItems, nextCart.items, authToken);
-          nextCart = merged;
+
+          cart = await mergeGuestCartApi(
+            guestItems,
+            cart.items,
+            authToken
+          );
+
+          if (!active) return;
+
           localStorage.removeItem(GUEST_CART_KEY);
-          onMergeComplete?.(merged);
+          onMergeComplete?.(cart);
         }
 
         if (!active) return;
-        setItems((nextCart.items || []).map(normalizeItem));
-        setServerTotals(nextCart.totals || null);
-      } catch (err) {
+
+        applyCart(cart);
+        setReadySession(sessionKey);
+      } catch (error) {
         if (!active) return;
-        setMergeError(err?.message || "Failed to sync or merge cart.");
-        // Keep guest items intact if merge fails so nothing is silently lost
-        if (guestItems.length > 0) {
-          setItems(guestItems);
-        }
+
+        setMergeError(
+          error.message || "Unable to synchronize cart."
+        );
       } finally {
         if (active) {
           setLoading(false);
@@ -105,183 +168,316 @@ export function CartProvider({ user, authToken, onMergeComplete, children }) {
       }
     }
 
-    initAuthenticatedCart();
+    initializeCart();
+
     return () => {
       active = false;
     };
-  }, [isAuthenticated, authToken]);
+  }, [isAuthenticated, authToken, sessionKey]);
 
   async function retryMerge() {
-    if (!isAuthenticated) return;
-    const guestItems = readGuestCart();
-    if (guestItems.length === 0) return;
+    if (
+      !isAuthenticated ||
+      busyRef.current ||
+      loading ||
+      merging
+    ) {
+      return false;
+    }
 
+    const currentSession = sessionKey;
+
+    busyRef.current = true;
     setMerging(true);
     setMergeError(null);
+
     try {
-      const merged = await mergeGuestCartApi(guestItems, items, authToken);
+      let cart = await fetchAccountCart(authToken);
+
+      if (sessionRef.current !== currentSession) {
+        return false;
+      }
+
+      const guestItems = readGuestCart();
+
+      if (guestItems.length > 0) {
+        cart = await mergeGuestCartApi(
+          guestItems,
+          cart.items,
+          authToken
+        );
+      }
+
+      if (sessionRef.current !== currentSession) {
+        return false;
+      }
+
       localStorage.removeItem(GUEST_CART_KEY);
-      setItems((merged.items || []).map(normalizeItem));
-      setServerTotals(merged.totals || null);
-      message.success("Guest cart merged with your account.");
-    } catch (err) {
-      setMergeError(err?.message || "Merge retry failed.");
-      message.error("Could not merge guest cart. Please try again.");
+
+      applyCart(cart);
+      setReadySession(currentSession);
+
+      message.success("Cart synchronized successfully.");
+
+      return true;
+    } catch (error) {
+      if (sessionRef.current === currentSession) {
+        setMergeError(
+          error.message || "Cart synchronization failed."
+        );
+
+        message.error(
+          error.message || "Unable to synchronize cart."
+        );
+      }
+
+      return false;
     } finally {
-      setMerging(false);
+      busyRef.current = false;
+
+      if (sessionRef.current === currentSession) {
+        setMerging(false);
+      }
+    }
+  }
+
+  function canModifyCart() {
+    if (
+      loading ||
+      merging ||
+      busyRef.current ||
+      readySession !== sessionKey
+    ) {
+      message.warning(
+        "Please wait for your cart to synchronize."
+      );
+
+      return false;
+    }
+
+    if (mergeError) {
+      message.warning(
+        "Please resolve the cart synchronization error first."
+      );
+
+      return false;
+    }
+
+    return true;
+  }
+
+  async function runCartMutation(
+    nextItems,
+    request
+  ) {
+    const currentSession = sessionKey;
+
+    busyRef.current = true;
+    setUpdating(true);
+
+    try {
+      if (isAuthenticated) {
+        const cart = await request();
+
+        if (sessionRef.current !== currentSession) {
+          return false;
+        }
+
+        applyCart(cart);
+      } else {
+        saveGuestCart(nextItems);
+        setItems(nextItems);
+        setServerTotals(null);
+      }
+
+      return true;
+    } catch (error) {
+      if (sessionRef.current === currentSession) {
+        message.error(
+          error.message || "Unable to update cart."
+        );
+
+        if (isAuthenticated) {
+          try {
+            const cart = await fetchAccountCart(authToken);
+
+            if (sessionRef.current === currentSession) {
+              applyCart(cart);
+            }
+          } catch {
+            if (sessionRef.current === currentSession) {
+              setMergeError(
+                "Cart synchronization failed. Please retry."
+              );
+            }
+          }
+        }
+      }
+
+      return false;
+    } finally {
+      busyRef.current = false;
+
+      if (sessionRef.current === currentSession) {
+        setUpdating(false);
+      }
     }
   }
 
   async function addItem(product, qtyToAdd = 1) {
-    const stock =
-      product.stock !== undefined && product.stock !== null
-        ? Number(product.stock)
-        : Infinity;
+    if (!canModifyCart()) return false;
 
-    if (stock <= 0) {
-      message.warning("This item is currently out of stock.");
+    const productId = product.id ?? product.productId;
+    const stock = Number(product.stock ?? 0);
+    const amount = Number(qtyToAdd);
+
+    if (!Number.isInteger(amount) || amount < 1) {
       return false;
     }
 
-    const previousItems = [...items];
-    const existing = previousItems.find(
-      (entry) => String(entry.productId) === String(product.id ?? product.productId)
+    if (stock <= 0) {
+      message.warning("This product is out of stock.");
+      return false;
+    }
+
+    const existing = items.find(
+      (item) =>
+        String(item.productId) === String(productId)
     );
 
-    const desiredQty = (existing ? existing.quantity : 0) + Number(qtyToAdd || 1);
-    if (desiredQty > stock) {
-      message.warning(`Only ${stock} available in stock.`);
+    const desiredQuantity =
+      (existing?.quantity ?? 0) + amount;
+
+    if (desiredQuantity > stock) {
+      message.warning(`Only ${stock} units are available.`);
+      return false;
     }
-    const finalQty = Math.min(desiredQty, stock);
 
     const updatedItem = normalizeItem({
       ...product,
-      productId: product.id ?? product.productId,
-      quantity: finalQty,
+      cartItemId: existing?.cartItemId,
+      productId,
+      quantity: desiredQuantity,
       stock,
+      availabilityStatus: "available",
+      canCheckout: true,
     });
 
     const nextItems = existing
-      ? previousItems.map((entry) =>
-          String(entry.productId) === String(updatedItem.productId) ? updatedItem : entry
+      ? items.map((item) =>
+          String(item.productId) === String(productId)
+            ? updatedItem
+            : item
         )
-      : [...previousItems, updatedItem];
+      : [...items, updatedItem];
 
-    setItems(nextItems);
-    setServerTotals(null);
-
-    if (isAuthenticated) {
-      try {
-        const res = await syncAccountCartItem(updatedItem, authToken);
-        if (res?.items) {
-          setItems(res.items.map(normalizeItem));
-        }
-        if (res?.totals) {
-          setServerTotals(res.totals);
-        }
-      } catch (err) {
-        setItems(previousItems);
-        message.error(err?.message || "Failed to update account cart.");
-        return false;
-      }
-    }
-
-    return true;
+    return runCartMutation(nextItems, () =>
+      syncAccountCartItem(updatedItem, authToken)
+    );
   }
 
   async function updateQuantity(productId, nextQty) {
-    const qty = Number(nextQty);
-    if (qty <= 0) {
+    const quantity = Number(nextQty);
+
+    if (!Number.isInteger(quantity)) {
+      return false;
+    }
+
+    if (quantity <= 0) {
       return removeItem(productId);
     }
 
-    const previousItems = [...items];
-    const target = previousItems.find(
-      (entry) => String(entry.productId) === String(productId)
+    if (!canModifyCart()) return false;
+
+    const target = items.find(
+      (item) =>
+        String(item.productId) === String(productId)
     );
+
     if (!target) return false;
 
-    const clampedQty = target.stock > 0 ? Math.min(qty, target.stock) : qty;
-    const nextItems = previousItems.map((entry) =>
-      String(entry.productId) === String(productId)
-        ? { ...entry, quantity: clampedQty }
-        : entry
-    );
+    if (
+      target.stock <= 0 ||
+      quantity > target.stock ||
+      target.availabilityStatus === "unavailable"
+    ) {
+      message.warning(
+        `Only ${target.stock} units are available.`
+      );
 
-    setItems(nextItems);
-    setServerTotals(null);
-
-    if (isAuthenticated) {
-      try {
-        const res = await syncAccountCartItem(
-          { ...target, quantity: clampedQty },
-          authToken
-        );
-        if (res?.items) setItems(res.items.map(normalizeItem));
-        if (res?.totals) setServerTotals(res.totals);
-      } catch (err) {
-        setItems(previousItems);
-        message.error(err?.message || "Could not update quantity.");
-        return false;
-      }
+      return false;
     }
 
-    return true;
+    const updatedItem = normalizeItem({
+      ...target,
+      quantity,
+      availabilityStatus: "available",
+      canCheckout: true,
+    });
+
+    const nextItems = items.map((item) =>
+      String(item.productId) === String(productId)
+        ? updatedItem
+        : item
+    );
+
+    return runCartMutation(nextItems, () =>
+      syncAccountCartItem(updatedItem, authToken)
+    );
   }
 
   async function removeItem(productId) {
-    const previousItems = [...items];
-    const nextItems = previousItems.filter(
-      (entry) => String(entry.productId) !== String(productId)
+    if (!canModifyCart()) return false;
+
+    const nextItems = items.filter(
+      (item) =>
+        String(item.productId) !== String(productId)
     );
 
-    setItems(nextItems);
-    setServerTotals(null);
-
-    if (isAuthenticated) {
-      try {
-        const res = await removeAccountCartItem(productId, authToken);
-        if (res?.items) setItems(res.items.map(normalizeItem));
-        if (res?.totals) setServerTotals(res.totals);
-      } catch (err) {
-        setItems(previousItems);
-        message.error(err?.message || "Could not remove item from cart.");
-        return false;
-      }
-    }
-
-    return true;
+    return runCartMutation(nextItems, () =>
+      removeAccountCartItem(productId, authToken)
+    );
   }
 
   function clearCartLocal() {
     setItems([]);
     setServerTotals(null);
+
     if (!isAuthenticated) {
       localStorage.removeItem(GUEST_CART_KEY);
     }
   }
 
+  const visibleItems =
+    readySession === sessionKey ? items : [];
+
   const computed = useMemo(() => {
-    const localSubtotal = items.reduce(
-      (sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 0),
+    const localSubtotal = visibleItems.reduce(
+      (sum, item) =>
+        sum + Number(item.price) * Number(item.quantity),
       0
     );
-    const totalCount = items.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
 
-    const subtotal =
-      serverTotals?.subtotal !== undefined
-        ? Number(serverTotals.subtotal)
-        : Number(localSubtotal.toFixed(2));
+    const totalCount = visibleItems.reduce(
+      (sum, item) => sum + Number(item.quantity),
+      0
+    );
+
+    const subtotal = Number(
+      serverTotals?.subtotal ?? localSubtotal.toFixed(2)
+    );
+
     const deliveryFee =
-      serverTotals?.delivery_fee !== undefined
-        ? Number(serverTotals.delivery_fee)
-        : items.length > 0
-        ? DELIVERY_FEE
+      visibleItems.length > 0
+        ? Number(
+            serverTotals?.delivery_fee ?? DELIVERY_FEE
+          )
         : 0;
-    const total =
-      serverTotals?.total !== undefined
-        ? Number(serverTotals.total)
-        : Number((subtotal + deliveryFee).toFixed(2));
+
+    const total = Number(
+      serverTotals?.total ??
+        (subtotal + deliveryFee).toFixed(2)
+    );
 
     return {
       totalCount,
@@ -289,29 +485,57 @@ export function CartProvider({ user, authToken, onMergeComplete, children }) {
       deliveryFee,
       total,
     };
-  }, [items, serverTotals]);
+  }, [visibleItems, serverTotals]);
+
+  const hasUnavailableItems = visibleItems.some(
+    (item) => !item.canCheckout
+  );
+
+  const canCheckout =
+    visibleItems.length > 0 &&
+    !loading &&
+    !merging &&
+    !updating &&
+    !mergeError &&
+    !hasUnavailableItems &&
+    readySession === sessionKey;
 
   const value = {
-    items,
+    items: visibleItems,
     loading,
     merging,
+    updating,
     mergeError,
     isAuthenticated,
+    hasUnavailableItems,
+    canCheckout,
     ...computed,
     addItem,
     updateQuantity,
     removeItem,
     retryMerge,
+    refreshCart: retryMerge,
     clearCartLocal,
     setServerTotals,
-    setItems: (next) => setItems(next.map(normalizeItem)),
+    setItems: (next) =>
+      setItems(next.map(normalizeItem)),
   };
 
-  return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
+  return (
+    <CartContext.Provider value={value}>
+      {children}
+    </CartContext.Provider>
+  );
 }
 
 export function useCart() {
   const ctx = useContext(CartContext);
-  if (!ctx) throw new Error("useCart must be used within CartProvider");
+
+  if (!ctx) {
+    throw new Error(
+      "useCart must be used within CartProvider"
+    );
+  }
+
   return ctx;
 }

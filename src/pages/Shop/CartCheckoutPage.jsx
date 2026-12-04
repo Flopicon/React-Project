@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import {
   Alert,
@@ -285,6 +285,7 @@ function formatAddressLine(addr) {
     addr.commune_sangkat,
     addr.district_khan,
     addr.province_city,
+    addr.postal_code,
   ]
     .filter(Boolean)
     .join(", ");
@@ -300,6 +301,7 @@ export default function CartCheckoutPage({ user, authToken }) {
     updateQuantity,
     removeItem,
     clearCartLocal,
+    loading, merging, updating, mergeError, retryMerge, canCheckout, hasUnavailableItems,
   } = useCart();
 
   const [checkoutOpen, setCheckoutOpen] = useState(false);
@@ -315,6 +317,7 @@ export default function CartCheckoutPage({ user, authToken }) {
     commune_sangkat: "",
     district_khan: "",
     province_city: "Phnom Penh",
+    postal_code: "",
     is_default: true,
   });
 
@@ -327,6 +330,16 @@ export default function CartCheckoutPage({ user, authToken }) {
   const [receiptPreviewUrl, setReceiptPreviewUrl] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const submissionLock = useRef(false);
+  const [addressesLoading, setAddressesLoading] = useState(false);
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!checkoutOpen || modalStage !== "khqr_payment") return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [checkoutOpen, modalStage]);
+  const expired = !activeOrder?.expires_at || !(Date.parse(activeOrder.expires_at) > now);
 
   useEffect(() => {
     if (!checkoutOpen) return;
@@ -359,6 +372,7 @@ export default function CartCheckoutPage({ user, authToken }) {
     let active = true;
     async function loadAddresses() {
       if (!checkoutOpen || !user?.id) return;
+      setAddressesLoading(true);
       try {
         const list = await fetchSavedAddresses(authToken, user.id);
         if (!active) return;
@@ -371,7 +385,9 @@ export default function CartCheckoutPage({ user, authToken }) {
           setUseNewAddress(true);
         }
       } catch {
-        if (active) setUseNewAddress(true);
+        if (active) { setUseNewAddress(true); setError("Unable to load saved addresses. You may enter a new address."); }
+      } finally {
+        if (active) setAddressesLoading(false);
       }
     }
     loadAddresses();
@@ -411,6 +427,9 @@ export default function CartCheckoutPage({ user, authToken }) {
     if (!newAddress.province_city?.trim()) {
       throw new Error("Please select or enter a province / city.");
     }
+    if (!newAddress.district_khan.trim() || !newAddress.postal_code.trim() || !newAddress.house_number.trim()) {
+      throw new Error("Please enter district, house / street and postal code.");
+    }
     const created = await createSavedAddress(newAddress, authToken, user?.id);
     setAddresses((prev) => [created, ...prev]);
     setSelectedAddressId(String(created.id));
@@ -418,95 +437,50 @@ export default function CartCheckoutPage({ user, authToken }) {
     return created;
   }
 
-  async function handlePlaceOrder(e) {
-    e.preventDefault();
-    setError("");
-
-    if (!items.length) {
-      setError("Your cart is empty.");
+  function openCheckout() {
+    if (!canCheckout) return;
+    if (!user || !authToken) {
+      navigate("/shop/login", { state: { redirectTo: "/shop/cart" } });
       return;
     }
+    setCheckoutOpen(true);
+  }
 
+  async function handlePlaceOrder(e) {
+    e.preventDefault();
+    if (submissionLock.current || activeOrder || !canCheckout || addressesLoading || !authToken) return;
+    submissionLock.current = true;
+    setError("");
     setSubmitting(true);
     try {
       const address = await resolveAddress();
-      if (!address) {
-        throw new Error("Please select or enter a delivery address.");
-      }
-
-      const snapshotItems = items.map((item) => ({
-        productId: item.productId,
-        name: item.name,
-        price: Number(item.price || 0),
-        quantity: Number(item.quantity || 1),
-      }));
-      const snapshotSubtotal = Number(subtotal || 0);
-      const snapshotDeliveryFee = Number(deliveryFee || 0);
-      const snapshotTotal = Number(total || 0);
-
-      const createdOrder = await createOrderApi(
-        {
-          items: snapshotItems,
-          address,
-          paymentMethod,
-          userId: user?.id,
-        },
-        authToken
-      );
-
-      const enrichedOrder = {
-        ...createdOrder,
-        items: createdOrder.items?.length ? createdOrder.items : snapshotItems,
-        address: createdOrder.address || address,
-        subtotal: createdOrder.subtotal ?? snapshotSubtotal,
-        delivery_fee: createdOrder.delivery_fee ?? snapshotDeliveryFee,
-        total: createdOrder.total ?? snapshotTotal,
-        payment_method: createdOrder.payment_method || paymentMethod,
-      };
-
-      setActiveOrder(enrichedOrder);
-
-      if (paymentMethod === "khqr") {
-        // Gate behind KHQR payment & receipt upload before Order Confirmed
-        setModalStage("khqr_payment");
-      } else {
-        setModalStage("confirmed");
-        clearCartLocal();
-      }
+      if (!address) throw new Error("Please select a delivery address.");
+      const order = await createOrderApi({ address, paymentMethod }, authToken);
+      setActiveOrder(order);
+      clearCartLocal();
+      setNow(Date.now());
+      setModalStage(order.payment_method === "khqr" ? "khqr_payment" : "confirmed");
     } catch (err) {
-      setError(err.message || "Failed to place order.");
+      setError(err.message || "Failed to place order. Check My Orders before retrying.");
     } finally {
+      submissionLock.current = false;
       setSubmitting(false);
     }
   }
 
   async function handleConfirmKhqrPayment() {
-    if (!activeOrder) return;
-    if (!receiptFile) {
-      setError("Please upload your KHQR payment receipt before confirming.");
-      return;
-    }
-
+    if (submissionLock.current || !activeOrder || !receiptFile || expired) return;
+    submissionLock.current = true;
     setError("");
     setSubmitting(true);
     try {
-      const res = await uploadKhqrReceiptApi(
-        activeOrder.id,
-        receiptFile,
-        authToken
-      );
-
-      setActiveOrder((prev) => ({
-        ...prev,
-        payment_status: res.payment_status || "Pending Verification",
-        order_status: res.order_status || "confirmed",
-        receipt_name: receiptFile.name,
-      }));
+      const order = await uploadKhqrReceiptApi(activeOrder.id, receiptFile, authToken);
+      setActiveOrder({ ...order, receipt_name: receiptFile.name });
       setModalStage("confirmed");
-      clearCartLocal();
     } catch (err) {
-      setError(err.message || "Could not verify KHQR payment.");
+      setError(err.message || "Could not submit receipt.");
     } finally {
+      submissionLock.current = false;
       setSubmitting(false);
     }
   }
@@ -515,7 +489,7 @@ export default function CartCheckoutPage({ user, authToken }) {
     modalStage === "khqr_payment"
       ? "Pay via ABA KHQR First"
       : modalStage === "confirmed"
-      ? "Order Confirmed — Order Details"
+      ? "Order Submitted — Order Details"
       : "Checkout";
 
   return (
@@ -524,6 +498,9 @@ export default function CartCheckoutPage({ user, authToken }) {
         Shopping Cart
       </h1>
 
+      {(loading || merging) && <Alert type="info" showIcon message="Synchronizing cart..." />}
+      {mergeError && <Alert type="error" showIcon message={mergeError} action={<Button onClick={retryMerge} loading={merging}>Retry</Button>} />}
+      {hasUnavailableItems && <Alert type="warning" showIcon message="Remove unavailable items or reduce quantities before checkout." />}
       <div
         style={{
           display: "grid",
@@ -611,7 +588,8 @@ export default function CartCheckoutPage({ user, authToken }) {
                           {item.name}
                         </div>
                         <div style={{ fontSize: 12, color: "#6b7280" }}>
-                          Gentle daily skincare formula.
+                          {item.description || ""}
+                          {!item.canCheckout && <Tag color="red">{item.availabilityStatus?.replaceAll("_", " ")}</Tag>}
                         </div>
                       </div>
                     </div>
@@ -638,7 +616,7 @@ export default function CartCheckoutPage({ user, authToken }) {
                         <button
                           type="button"
                           onClick={() => updateQuantity(id, qty - 1)}
-                          disabled={qty <= 1}
+                          disabled={qty <= 1 || updating || submitting}
                           style={{
                             minHeight: 34,
                             padding: "4px 10px",
@@ -660,6 +638,7 @@ export default function CartCheckoutPage({ user, authToken }) {
                         <button
                           type="button"
                           onClick={() => updateQuantity(id, qty + 1)}
+                          disabled={updating || submitting || qty >= item.stock || !item.canCheckout}
                           style={{
                             minHeight: 34,
                             padding: "4px 10px",
@@ -685,6 +664,7 @@ export default function CartCheckoutPage({ user, authToken }) {
                       <button
                         type="button"
                         onClick={() => removeItem(id)}
+                         disabled={updating || submitting}
                         style={{
                           minHeight: 36,
                           padding: "6px 12px",
@@ -771,7 +751,8 @@ export default function CartCheckoutPage({ user, authToken }) {
 
             <button
               type="button"
-              onClick={() => setCheckoutOpen(true)}
+              onClick={openCheckout}
+              disabled={!canCheckout || submitting}
               style={{
                 width: "100%",
                 marginTop: 16,
@@ -803,7 +784,11 @@ export default function CartCheckoutPage({ user, authToken }) {
       <Modal
         title={modalTitle}
         open={checkoutOpen}
+        closable={!submitting}
+        maskClosable={false}
+        keyboard={!submitting}
         onCancel={() => {
+          if (submissionLock.current) return;
           setCheckoutOpen(false);
           setError("");
         }}
@@ -990,7 +975,7 @@ export default function CartCheckoutPage({ user, authToken }) {
                             color: "#374151",
                           }}
                         >
-                          District / Khan
+                          District / Khan *
                         </div>
                         {districtOptions.length > 0 ? (
                           <Select
@@ -1053,7 +1038,7 @@ export default function CartCheckoutPage({ user, authToken }) {
                             color: "#374151",
                           }}
                         >
-                          House / Street
+                          House / Street *
                         </div>
                         <Input
                           placeholder="e.g. #18B, Street 240"
@@ -1068,6 +1053,10 @@ export default function CartCheckoutPage({ user, authToken }) {
                       </div>
                     </div>
 
+                    <div>
+                      <label htmlFor="postal-code">Postal Code *</label>
+                      <Input id="postal-code" maxLength={20} value={newAddress.postal_code} onChange={(e) => setNewAddress(prev => ({...prev, postal_code: e.target.value}))} />
+                    </div>
                     <div
                       style={{
                         display: "flex",
@@ -1132,7 +1121,7 @@ export default function CartCheckoutPage({ user, authToken }) {
                 </Radio>
                 <Radio value="khqr">
                   <strong>KHQR</strong> — Pay via KHQR first &amp; upload
-                  receipt; then review your confirmed order details.
+                  receipt for admin verification.
                 </Radio>
               </Radio.Group>
             </div>
@@ -1142,7 +1131,7 @@ export default function CartCheckoutPage({ user, authToken }) {
             <div>
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || !canCheckout || addressesLoading}
                 style={{
                   background: "#16a34a",
                   color: "#fff",
@@ -1166,9 +1155,10 @@ export default function CartCheckoutPage({ user, authToken }) {
               message="Pending Payment — Pay via ABA KHQR First"
               description={`Order ${activeOrder.reference} is not confirmed yet. Pay $${Number(
                 activeOrder.total
-              ).toFixed(2)} first, then upload your receipt to review and confirm your order.`}
+              ).toFixed(2)} first, then upload your receipt for admin verification.`}
             />
 
+            <Alert type={expired ? "error" : "info"} showIcon message={expired ? "Payment window expired. Do not send payment." : `Pay before ${new Date(activeOrder.expires_at).toLocaleString()}`} />
             <div
               style={{
                 border: "1px solid #e5e7eb",
@@ -1227,6 +1217,8 @@ export default function CartCheckoutPage({ user, authToken }) {
                   Upload KHQR Payment Receipt (required)
                 </div>
                 <Upload
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={submitting || expired}
                   beforeUpload={(file) => {
                     setError("");
                     setReceiptFile(file);
@@ -1259,13 +1251,13 @@ export default function CartCheckoutPage({ user, authToken }) {
             <div style={{ display: "flex", justifyContent: "space-between" }}>
               <Button
                 disabled={submitting}
-                onClick={() => setModalStage("form")}
+                onClick={() => { setCheckoutOpen(false); navigate("/shop/orders"); }}
               >
-                Back
+                My Orders
               </Button>
               <button
                 type="button"
-                disabled={submitting || !receiptFile}
+                disabled={submitting || !receiptFile || expired}
                 onClick={handleConfirmKhqrPayment}
                 style={{
                   background: "#16a34a",
@@ -1276,8 +1268,8 @@ export default function CartCheckoutPage({ user, authToken }) {
                 }}
               >
                 {submitting
-                  ? "Verifying..."
-                  : "I Have Paid — Review & Confirm Order"}
+                  ? "Submitting..."
+                  : "Submit Payment Receipt"}
               </button>
             </div>
           </div>
@@ -1288,7 +1280,7 @@ export default function CartCheckoutPage({ user, authToken }) {
             <Alert
               type="success"
               showIcon
-              message="Order Confirmed"
+              message={activeOrder.payment_method === "khqr" ? "Receipt submitted — awaiting verification" : "Order placed — awaiting confirmation"}
               description={`Reference: ${activeOrder.reference} · Total: $${Number(
                 activeOrder.total
               ).toFixed(2)}`}
@@ -1332,7 +1324,7 @@ export default function CartCheckoutPage({ user, authToken }) {
                           }
                         >
                           {activeOrder.payment_method === "khqr"
-                            ? activeOrder.payment_status || "Pending Verification"
+                            ? activeOrder.payment_submitted_at ? "Pending Verification" : activeOrder.payment_status
                             : "Pay on Delivery"}
                         </Tag>
                       </span>
@@ -1426,6 +1418,7 @@ export default function CartCheckoutPage({ user, authToken }) {
             </div>
 
             <div style={{ textAlign: "right" }}>
+              <Button style={{ marginRight: 8 }} onClick={() => { setCheckoutOpen(false); navigate("/shop/orders"); }}>My Orders</Button>
               <Button
                 type="primary"
                 onClick={() => {

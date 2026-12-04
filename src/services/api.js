@@ -1,4 +1,3 @@
-
 export const API_BASE = (
   import.meta.env.VITE_API_URL || "http://localhost:8001/api"
 ).replace(/\/+$/, "");
@@ -23,35 +22,47 @@ export async function apiRequest(
     responseType = "json",
   } = {}
 ) {
+  const isFormData = body instanceof FormData;
+
+  const requestHeaders = new Headers({
+    Accept: "application/json",
+    ...(body !== undefined && !isFormData
+      ? { "Content-Type": "application/json" }
+      : {}),
+    ...(token
+      ? { Authorization: `Bearer ${token}` }
+      : {}),
+    ...headers,
+  });
+
+  if (isFormData) {
+    requestHeaders.delete("Content-Type");
+  }
+
   const response = await fetch(
     `${API_BASE}/${endpoint.replace(/^\/+/, "")}`,
     {
       method,
-      headers: {
-        Accept: "application/json",
-        ...(body !== undefined
-          ? { "Content-Type": "application/json" }
-          : {}),
-        ...(token
-          ? { Authorization: `Bearer ${token}` }
-          : {}),
-        ...headers,
-      },
+      headers: requestHeaders,
       ...(body !== undefined
-        ? { body: JSON.stringify(body) }
+        ? {
+            body: isFormData
+              ? body
+              : JSON.stringify(body),
+          }
         : {}),
       signal,
     }
   );
 
-  // Support binary responses for payment receipts
   if (response.ok && responseType === "blob") {
     return response.blob();
   }
 
-  const data = response.status === 204
-    ? null
-    : await response.json().catch(() => null);
+  const data =
+    response.status === 204
+      ? null
+      : await response.json().catch(() => null);
 
   if (!response.ok) {
     throw new ApiError(
