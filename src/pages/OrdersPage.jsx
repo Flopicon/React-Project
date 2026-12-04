@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState } from "react";
 import {
   App,
   Alert,
@@ -15,8 +15,8 @@ import {
   Table,
   Tag,
   Typography,
-} from 'antd'
-
+} from "antd";
+import PaymentReceipt from "../components/PaymentReceipt";
 import {
   EyeOutlined,
   ReloadOutlined,
@@ -24,92 +24,89 @@ import {
   CloseCircleOutlined,
   DollarOutlined,
   ArrowRightOutlined,
-} from '@ant-design/icons'
+} from "@ant-design/icons";
 
-import { orderApi } from '../services/adminService'
+import { orderApi } from "../services/adminService";
 
-const { Title, Text } = Typography
+const { Title, Text } = Typography;
 
 const ORDER_STATUS = {
-  pending: { label: 'Pending', color: 'orange' },
-  confirmed: { label: 'Confirmed', color: 'blue' },
-  processing: { label: 'Processing', color: 'cyan' },
-  out_for_delivery: { label: 'Out for Delivery', color: 'purple' },
-  delivered: { label: 'Delivered', color: 'green' },
-  cancelled: { label: 'Cancelled', color: 'red' },
-}
+  pending: { label: "Pending", color: "orange" },
+  confirmed: { label: "Confirmed", color: "blue" },
+  processing: { label: "Processing", color: "cyan" },
+  out_for_delivery: { label: "Out for Delivery", color: "purple" },
+  delivered: { label: "Delivered", color: "green" },
+  cancelled: { label: "Cancelled", color: "red" },
+};
 
 const PAYMENT_STATUS = {
-  pending: { label: 'Pending', color: 'orange' },
-  paid: { label: 'Paid', color: 'green' },
-  failed: { label: 'Failed', color: 'red' },
-  cancelled: { label: 'Cancelled', color: 'default' },
-  refunded: { label: 'Refunded', color: 'purple' },
-}
+  pending: { label: "Pending", color: "orange" },
+  paid: { label: "Paid", color: "green" },
+  failed: { label: "Failed", color: "red" },
+  cancelled: { label: "Cancelled", color: "default" },
+  refunded: { label: "Refunded", color: "purple" },
+};
 
 const NEXT_STATUS = {
-  pending: 'confirmed',
-  confirmed: 'processing',
-  processing: 'out_for_delivery',
-  out_for_delivery: 'delivered',
-}
+  pending: "confirmed",
+  confirmed: "processing",
+  processing: "out_for_delivery",
+  out_for_delivery: "delivered",
+};
 
-const money = (value) =>
-  `$${Number(value ?? 0).toFixed(2)}`
+const money = (value) => `$${Number(value ?? 0).toFixed(2)}`;
 
 function formatDate(value) {
-  if (!value) return '—'
+  if (!value) return "—";
 
-  const date = new Date(value)
+  const date = new Date(value);
 
-  return Number.isNaN(date.getTime())
-    ? '—'
-    : date.toLocaleString()
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
 }
 
 function StatusTag({ value, statuses }) {
-  const status = statuses[value]
+  const status = statuses[value];
 
   return (
-    <Tag color={status?.color || 'default'}>
-      {status?.label || value || 'Unknown'}
+    <Tag color={status?.color || "default"}>
+      {status?.label || value || "Unknown"}
     </Tag>
-  )
+  );
 }
 
 function OrdersPage() {
-  const { message } = App.useApp()
-  const [paymentForm] = Form.useForm()
+  const { message } = App.useApp();
+  const [paymentForm] = Form.useForm();
 
-  const [orders, setOrders] = useState([])
-  const [loading, setLoading] = useState(false)
-  const [actionLoading, setActionLoading] = useState(false)
-  const [detailLoading, setDetailLoading] = useState(false)
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [actionLoading, setActionLoading] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(false);
 
-  const [selectedOrder, setSelectedOrder] = useState(null)
-  const [verificationOpen, setVerificationOpen] = useState(false)
+  const [selectedOrder, setSelectedOrder] = useState(null);
+  const [verificationOpen, setVerificationOpen] = useState(false);
 
-  const [statusFilter, setStatusFilter] = useState()
-  const [error, setError] = useState(null)
-  const [revision, setRevision] = useState(0)
+  const [statusFilter, setStatusFilter] = useState();
+  const [error, setError] = useState(null);
+  const [revision, setRevision] = useState(0);
 
   const [pagination, setPagination] = useState({
     current: 1,
     pageSize: 10,
     total: 0,
-  })
+  });
 
   const [sorting, setSorting] = useState({
-    field: 'id',
-    order: 'descend',
-  })
+    field: "id",
+    order: "descend",
+  });
 
   useEffect(() => {
-    let active = true
+    let active = true;
 
     async function loadOrders() {
-      setLoading(true)
-      setError(null)
+      setLoading(true);
+      setError(null);
 
       try {
         const result = await orderApi.list({
@@ -117,245 +114,214 @@ function OrdersPage() {
           limit: pagination.pageSize,
           search: statusFilter,
           sortBy: sorting.field,
-          sortDir:
-            sorting.order === 'ascend' ? 'asc' : 'desc',
-        })
+          sortDir: sorting.order === "ascend" ? "asc" : "desc",
+        });
 
-        if (!active) return
+        if (!active) return;
 
-        setOrders(result.data || [])
+        setOrders(result.data || []);
 
         setPagination((previous) => ({
           ...previous,
           total: result.total ?? 0,
-        }))
+        }));
       } catch (error) {
         if (active) {
-          setError(error.message)
+          setError(error.message);
         }
       } finally {
         if (active) {
-          setLoading(false)
+          setLoading(false);
         }
       }
     }
 
-    loadOrders()
+    loadOrders();
 
     return () => {
-      active = false
-    }
+      active = false;
+    };
   }, [
     pagination.current,
     pagination.pageSize,
     statusFilter,
     sorting,
     revision,
-  ])
+  ]);
 
   function refresh() {
-    setRevision((previous) => previous + 1)
+    setRevision((previous) => previous + 1);
   }
 
   async function openOrder(order) {
-    setSelectedOrder(order)
-    setDetailLoading(true)
+    setSelectedOrder(order);
+    setDetailLoading(true);
 
     try {
-      const result = await orderApi.show(order.id)
-      setSelectedOrder(result.data)
+      const result = await orderApi.show(order.id);
+      setSelectedOrder(result.data);
     } catch (error) {
-      message.error(error.message)
-      setSelectedOrder(null)
+      message.error(error.message);
+      setSelectedOrder(null);
     } finally {
-      setDetailLoading(false)
+      setDetailLoading(false);
     }
   }
 
   async function performAction(action, successMessage) {
-    if (actionLoading) return false
+    if (actionLoading) return false;
 
-    setActionLoading(true)
+    setActionLoading(true);
 
     try {
-      const result = await action()
+      const result = await action();
 
-      message.success(
-        result?.message || successMessage
-      )
+      message.success(result?.message || successMessage);
 
       if (result?.data) {
-        setSelectedOrder(result.data)
+        setSelectedOrder(result.data);
       }
 
-      refresh()
-      return true
+      refresh();
+      return true;
     } catch (error) {
-      message.error(error.message)
-      return false
+      message.error(error.message);
+      return false;
     } finally {
-      setActionLoading(false)
+      setActionLoading(false);
     }
   }
 
   function openVerification() {
-    paymentForm.resetFields()
-    setVerificationOpen(true)
+    paymentForm.resetFields();
+    setVerificationOpen(true);
   }
 
   async function verifyPayment(values) {
-    if (!selectedOrder) return
+    if (!selectedOrder) return;
 
     const success = await performAction(
-      () =>
-        orderApi.verifyPayment(
-          selectedOrder.id,
-          values.received_amount
-        ),
-      'Payment verified successfully'
-    )
+      () => orderApi.verifyPayment(selectedOrder.id, values.received_amount),
+      "Payment verified successfully",
+    );
 
     if (success) {
-      setVerificationOpen(false)
-      paymentForm.resetFields()
+      setVerificationOpen(false);
+      paymentForm.resetFields();
     }
   }
 
   async function rejectPayment() {
     await performAction(
       () => orderApi.rejectPayment(selectedOrder.id),
-      'Payment rejected'
-    )
+      "Payment rejected",
+    );
   }
 
   async function advanceOrder() {
-    const nextStatus = NEXT_STATUS[selectedOrder?.status]
+    const nextStatus = NEXT_STATUS[selectedOrder?.status];
 
-    if (!nextStatus) return
+    if (!nextStatus) return;
 
     await performAction(
-      () =>
-        orderApi.updateStatus(
-          selectedOrder.id,
-          nextStatus
-        ),
-      'Order status updated'
-    )
+      () => orderApi.updateStatus(selectedOrder.id, nextStatus),
+      "Order status updated",
+    );
   }
 
   async function cancelOrder() {
     await performAction(
       () => orderApi.cancel(selectedOrder.id),
-      'Order cancelled'
-    )
+      "Order cancelled",
+    );
   }
 
   async function refundPayment() {
     await performAction(
       () => orderApi.refund(selectedOrder.id),
-      'Refund recorded successfully'
-    )
+      "Refund recorded successfully",
+    );
   }
 
-  const payment = selectedOrder?.payments
-  const address = selectedOrder?.delivery_address
-  const nextStatus = NEXT_STATUS[selectedOrder?.status]
+  const payment = selectedOrder?.payments;
+  const address = selectedOrder?.delivery_address;
+  const nextStatus = NEXT_STATUS[selectedOrder?.status];
 
-  const isQR = payment?.payment_method === 'qr'
-  const isCOD = payment?.payment_method === 'cod'
+  const isQR = payment?.payment_method === "qr";
+  const isCOD = payment?.payment_method === "cod";
 
   const awaitingVerification =
     isQR &&
-    payment?.payment_status === 'pending' &&
-    Boolean(payment?.payment_submitted_at)
+    payment?.payment_status === "pending" &&
+    Boolean(payment?.payment_submitted_at);
 
-  const canVerify =
-    selectedOrder?.status === 'pending' &&
-    awaitingVerification
+  const canVerify = selectedOrder?.status === "pending" && awaitingVerification;
 
   const canAdvance =
     Boolean(nextStatus) &&
-    (
-      (
-        isQR &&
-        payment?.payment_status === 'paid'
-      ) ||
-      (
-        isCOD &&
-        ['pending', 'paid'].includes(
-          payment?.payment_status
-        )
-      )
-    )
+    ((isQR && payment?.payment_status === "paid") ||
+      (isCOD && ["pending", "paid"].includes(payment?.payment_status)));
 
   const canCancel =
-    ['pending', 'confirmed', 'processing'].includes(
-      selectedOrder?.status
-    ) &&
-    !awaitingVerification
+    ["pending", "confirmed", "processing"].includes(selectedOrder?.status) &&
+    !awaitingVerification;
 
   const canRefund =
-    selectedOrder?.status === 'cancelled' &&
-    payment?.payment_status === 'paid'
+    selectedOrder?.status === "cancelled" && payment?.payment_status === "paid";
 
   const columns = [
     {
-      title: 'Order ID',
-      dataIndex: 'id',
-      key: 'id',
+      title: "Order ID",
+      dataIndex: "id",
+      key: "id",
       sorter: true,
       width: 100,
       render: (id) => `#${id}`,
     },
     {
-      title: 'Customer',
-      key: 'customer',
-      render: (_, order) =>
-        order.users?.name || `User #${order.user_id}`,
+      title: "Customer",
+      key: "customer",
+      render: (_, order) => order.users?.name || `User #${order.user_id}`,
     },
     {
-      title: 'Ordered At',
-      dataIndex: 'ordered_at',
-      key: 'ordered_at',
+      title: "Ordered At",
+      dataIndex: "ordered_at",
+      key: "ordered_at",
       sorter: true,
       render: formatDate,
     },
     {
-      title: 'Total',
-      dataIndex: 'total_amount',
-      key: 'total_amount',
+      title: "Total",
+      dataIndex: "total_amount",
+      key: "total_amount",
       sorter: true,
       render: money,
     },
     {
-      title: 'Method',
-      key: 'method',
+      title: "Method",
+      key: "method",
       render: (_, order) => {
-        const method = order.payments?.payment_method
+        const method = order.payments?.payment_method;
 
         return (
-          <Tag color={method === 'qr' ? 'blue' : 'default'}>
-            {method?.toUpperCase() || '—'}
+          <Tag color={method === "qr" ? "blue" : "default"}>
+            {method?.toUpperCase() || "—"}
           </Tag>
-        )
+        );
       },
     },
     {
-      title: 'Payment',
-      key: 'payment',
+      title: "Payment",
+      key: "payment",
       render: (_, order) => {
-        const payment = order.payments
+        const payment = order.payments;
 
         if (
-          payment?.payment_method === 'qr' &&
-          payment?.payment_status === 'pending' &&
+          payment?.payment_method === "qr" &&
+          payment?.payment_status === "pending" &&
           payment?.payment_submitted_at
         ) {
-          return (
-            <Tag color="gold">
-              Awaiting Verification
-            </Tag>
-          )
+          return <Tag color="gold">Awaiting Verification</Tag>;
         }
 
         return (
@@ -363,24 +329,19 @@ function OrdersPage() {
             value={payment?.payment_status}
             statuses={PAYMENT_STATUS}
           />
-        )
+        );
       },
     },
     {
-      title: 'Order Status',
-      dataIndex: 'status',
-      key: 'status',
+      title: "Order Status",
+      dataIndex: "status",
+      key: "status",
       sorter: true,
-      render: (status) => (
-        <StatusTag
-          value={status}
-          statuses={ORDER_STATUS}
-        />
-      ),
+      render: (status) => <StatusTag value={status} statuses={ORDER_STATUS} />,
     },
     {
-      title: 'Action',
-      key: 'action',
+      title: "Action",
+      key: "action",
       render: (_, order) => (
         <Button
           type="link"
@@ -391,31 +352,28 @@ function OrdersPage() {
         </Button>
       ),
     },
-  ]
+  ];
 
   const itemColumns = [
     {
-      title: 'Product',
-      dataIndex: 'product_name',
-      key: 'product_name',
+      title: "Product",
+      dataIndex: "product_name",
+      key: "product_name",
     },
     {
-      title: 'Price',
-      dataIndex: 'price',
+      title: "Price",
+      dataIndex: "price",
       render: money,
     },
     {
-      title: 'Quantity',
-      dataIndex: 'quantity',
+      title: "Quantity",
+      dataIndex: "quantity",
     },
     {
-      title: 'Subtotal',
-      render: (_, item) =>
-        money(
-          Number(item.price) * Number(item.quantity)
-        ),
+      title: "Subtotal",
+      render: (_, item) => money(Number(item.price) * Number(item.quantity)),
     },
-  ]
+  ];
 
   return (
     <div style={{ padding: 24 }}>
@@ -425,39 +383,32 @@ function OrdersPage() {
         Manage customer orders, payments and delivery.
       </Text>
 
-      <div style={{ margin: '24px 0' }}>
+      <div style={{ margin: "24px 0" }}>
         <Space wrap>
           <Select
             allowClear
             placeholder="All order statuses"
             value={statusFilter}
             style={{ width: 220 }}
-            options={Object.entries(ORDER_STATUS).map(
-              ([value, status]) => ({
-                value,
-                label: status.label,
-              })
-            )}
+            options={Object.entries(ORDER_STATUS).map(([value, status]) => ({
+              value,
+              label: status.label,
+            }))}
             onChange={(value) => {
-              setStatusFilter(value)
+              setStatusFilter(value);
 
               setPagination((previous) => ({
                 ...previous,
                 current: 1,
-              }))
+              }));
             }}
           />
 
-          <Button
-            icon={<ReloadOutlined />}
-            onClick={refresh}
-          >
+          <Button icon={<ReloadOutlined />} onClick={refresh}>
             Refresh
           </Button>
 
-          <Text type="secondary">
-            {pagination.total} orders
-          </Text>
+          <Text type="secondary">{pagination.total} orders</Text>
         </Space>
       </div>
 
@@ -484,32 +435,30 @@ function OrdersPage() {
         }}
         onChange={(page, _, sorter) => {
           const allowedFields = [
-            'id',
-            'ordered_at',
-            'total_amount',
-            'status',
-            'created_at',
-            'updated_at',
-          ]
+            "id",
+            "ordered_at",
+            "total_amount",
+            "status",
+            "created_at",
+            "updated_at",
+          ];
 
           setPagination({
             current: page.current,
             pageSize: page.pageSize,
             total: page.total,
-          })
+          });
 
           setSorting({
-            field: allowedFields.includes(sorter.field)
-              ? sorter.field
-              : 'id',
-            order: sorter.order || 'descend',
-          })
+            field: allowedFields.includes(sorter.field) ? sorter.field : "id",
+            order: sorter.order || "descend",
+          });
         }}
       />
 
       {/* Order Management Modal */}
       <Modal
-        title={`Manage Order #${selectedOrder?.id || ''}`}
+        title={`Manage Order #${selectedOrder?.id || ""}`}
         open={Boolean(selectedOrder)}
         width={900}
         loading={detailLoading}
@@ -518,16 +467,12 @@ function OrdersPage() {
         maskClosable={!actionLoading}
         onCancel={() => {
           if (!actionLoading) {
-            setSelectedOrder(null)
+            setSelectedOrder(null);
           }
         }}
       >
         {selectedOrder && (
-          <Space
-            direction="vertical"
-            size={20}
-            style={{ width: '100%' }}
-          >
+          <Space direction="vertical" size={20} style={{ width: "100%" }}>
             {/* Order Information */}
             <Descriptions
               title="Order Information"
@@ -539,12 +484,11 @@ function OrdersPage() {
               </Descriptions.Item>
 
               <Descriptions.Item label="Customer">
-                {selectedOrder.users?.name ||
-                  `User #${selectedOrder.user_id}`}
+                {selectedOrder.users?.name || `User #${selectedOrder.user_id}`}
               </Descriptions.Item>
 
               <Descriptions.Item label="Email">
-                {selectedOrder.users?.email || '—'}
+                {selectedOrder.users?.email || "—"}
               </Descriptions.Item>
 
               <Descriptions.Item label="Ordered At">
@@ -559,8 +503,7 @@ function OrdersPage() {
               </Descriptions.Item>
 
               <Descriptions.Item label="Payment Method">
-                {payment?.payment_method?.toUpperCase() ||
-                  '—'}
+                {payment?.payment_method?.toUpperCase() || "—"}
               </Descriptions.Item>
             </Descriptions>
 
@@ -571,27 +514,27 @@ function OrdersPage() {
               column={{ xs: 1, sm: 2 }}
             >
               <Descriptions.Item label="Recipient">
-                {address?.recipient_name || '—'}
+                {address?.recipient_name || "—"}
               </Descriptions.Item>
 
               <Descriptions.Item label="Phone">
-                {address?.phone || '—'}
+                {address?.phone || "—"}
               </Descriptions.Item>
 
               <Descriptions.Item label="Address" span={2}>
-                {address?.address_line || '—'}
+                {address?.address_line || "—"}
               </Descriptions.Item>
 
               <Descriptions.Item label="City">
-                {address?.city || '—'}
+                {address?.city || "—"}
               </Descriptions.Item>
 
               <Descriptions.Item label="Province">
-                {address?.province || '—'}
+                {address?.province || "—"}
               </Descriptions.Item>
 
               <Descriptions.Item label="Postal Code">
-                {address?.postal_code || '—'}
+                {address?.postal_code || "—"}
               </Descriptions.Item>
             </Descriptions>
 
@@ -600,9 +543,7 @@ function OrdersPage() {
               <Table
                 rowKey="id"
                 columns={itemColumns}
-                dataSource={
-                  selectedOrder.order_items || []
-                }
+                dataSource={selectedOrder.order_items || []}
                 pagination={false}
                 size="small"
                 scroll={{ x: 450 }}
@@ -620,9 +561,7 @@ function OrdersPage() {
                 </Descriptions.Item>
 
                 <Descriptions.Item label="Total Amount">
-                  <Text strong>
-                    {money(selectedOrder.total_amount)}
-                  </Text>
+                  <Text strong>{money(selectedOrder.total_amount)}</Text>
                 </Descriptions.Item>
               </Descriptions>
             </Card>
@@ -645,9 +584,7 @@ function OrdersPage() {
               </Descriptions.Item>
 
               <Descriptions.Item label="Submitted At">
-                {formatDate(
-                  payment?.payment_submitted_at
-                )}
+                {formatDate(payment?.payment_submitted_at)}
               </Descriptions.Item>
 
               <Descriptions.Item label="Paid At">
@@ -662,7 +599,14 @@ function OrdersPage() {
                 {formatDate(payment?.refunded_at)}
               </Descriptions.Item>
             </Descriptions>
-
+            {isQR && !detailLoading && (
+              <PaymentReceipt
+                key={`${selectedOrder.id}-${payment?.payment_submitted_at}`}
+                orderId={selectedOrder.id}
+                hasReceipt={Boolean(payment?.has_receipt)}
+                submittedAt={payment?.payment_submitted_at}
+              />
+            )}
             {/* Payment Instructions */}
             {awaitingVerification && (
               <Alert
@@ -673,15 +617,14 @@ function OrdersPage() {
               />
             )}
 
-            {isCOD &&
-              selectedOrder.status === 'processing' && (
-                <Alert
-                  type="info"
-                  showIcon
-                  message="Cash on delivery"
-                  description="Confirm that the driver has paid the store before marking this order as out for delivery."
-                />
-              )}
+            {isCOD && selectedOrder.status === "processing" && (
+              <Alert
+                type="info"
+                showIcon
+                message="Cash on delivery"
+                description="Confirm that the driver has paid the store before marking this order as out for delivery."
+              />
+            )}
 
             {canRefund && (
               <Alert
@@ -726,10 +669,9 @@ function OrdersPage() {
                   <Popconfirm
                     title={`Mark as ${ORDER_STATUS[nextStatus]?.label}?`}
                     description={
-                      isCOD &&
-                      nextStatus === 'out_for_delivery'
-                        ? 'Confirm that the driver has paid the store.'
-                        : 'Update this order to the next status.'
+                      isCOD && nextStatus === "out_for_delivery"
+                        ? "Confirm that the driver has paid the store."
+                        : "Update this order to the next status."
                     }
                     onConfirm={advanceOrder}
                   >
@@ -738,9 +680,7 @@ function OrdersPage() {
                       icon={<ArrowRightOutlined />}
                       loading={actionLoading}
                     >
-                      Mark as {
-                        ORDER_STATUS[nextStatus]?.label
-                      }
+                      Mark as {ORDER_STATUS[nextStatus]?.label}
                     </Button>
                   </Popconfirm>
                 )}
@@ -771,23 +711,17 @@ function OrdersPage() {
                     okText="Confirm Refund"
                     onConfirm={refundPayment}
                   >
-                    <Button
-                      icon={<DollarOutlined />}
-                      disabled={actionLoading}
-                    >
+                    <Button icon={<DollarOutlined />} disabled={actionLoading}>
                       Record Refund
                     </Button>
                   </Popconfirm>
                 )}
 
-                {!canVerify &&
-                  !canAdvance &&
-                  !canCancel &&
-                  !canRefund && (
-                    <Text type="secondary">
-                      No actions available for this order.
-                    </Text>
-                  )}
+                {!canVerify && !canAdvance && !canCancel && !canRefund && (
+                  <Text type="secondary">
+                    No actions available for this order.
+                  </Text>
+                )}
               </Space>
             </Card>
           </Space>
@@ -800,7 +734,7 @@ function OrdersPage() {
         open={verificationOpen}
         onCancel={() => {
           if (!actionLoading) {
-            setVerificationOpen(false)
+            setVerificationOpen(false);
           }
         }}
         onOk={() => paymentForm.submit()}
@@ -827,46 +761,34 @@ function OrdersPage() {
           </Descriptions.Item>
         </Descriptions>
 
-        <Form
-          form={paymentForm}
-          layout="vertical"
-          onFinish={verifyPayment}
-        >
+        <Form form={paymentForm} layout="vertical" onFinish={verifyPayment}>
           <Form.Item
             name="received_amount"
             label="Actual Received Amount ($)"
             rules={[
               {
                 required: true,
-                message: 'Enter the received amount',
+                message: "Enter the received amount",
               },
               {
                 validator: (_, value) => {
-                  if (
-                    value === undefined ||
-                    value === null ||
-                    value === ''
-                  ) {
-                    return Promise.resolve()
+                  if (value === undefined || value === null || value === "") {
+                    return Promise.resolve();
                   }
 
                   const expected = Math.round(
-                    Number(selectedOrder?.total_amount) * 100
-                  )
+                    Number(selectedOrder?.total_amount) * 100,
+                  );
 
-                  const received = Math.round(
-                    Number(value) * 100
-                  )
+                  const received = Math.round(Number(value) * 100);
 
                   if (expected === received) {
-                    return Promise.resolve()
+                    return Promise.resolve();
                   }
 
                   return Promise.reject(
-                    new Error(
-                      'Received amount must match the order total'
-                    )
-                  )
+                    new Error("Received amount must match the order total"),
+                  );
                 },
               },
             ]}
@@ -876,13 +798,13 @@ function OrdersPage() {
               precision={2}
               stringMode
               placeholder="0.00"
-              style={{ width: '100%' }}
+              style={{ width: "100%" }}
             />
           </Form.Item>
         </Form>
       </Modal>
     </div>
-  )
+  );
 }
 
-export default OrdersPage
+export default OrdersPage;

@@ -40,9 +40,7 @@ export function withQuery(endpoint, parameters = {}) {
 }
 
 export function unwrapList(response) {
-  const list = Array.isArray(response)
-    ? response
-    : response?.data;
+  const list = Array.isArray(response) ? response : response?.data;
 
   if (!Array.isArray(list)) {
     throw new Error("Unexpected API list response.");
@@ -54,7 +52,7 @@ export function unwrapList(response) {
 export async function fetchAllPages(
   endpoint,
   pageSizeKey = "per_page",
-  filters = {}
+  filters = {},
 ) {
   const records = [];
   let page = 1;
@@ -65,7 +63,7 @@ export async function fetchAllPages(
         ...filters,
         [pageSizeKey]: 100,
         page,
-      })
+      }),
     );
 
     records.push(...unwrapList(response));
@@ -83,11 +81,9 @@ export async function fetchAllPages(
 }
 
 export const productApi = {
-  list: (params) =>
-    adminRequest(withQuery("/admin/products", params)),
+  list: (params) => adminRequest(withQuery("/admin/products", params)),
 
-  show: (id) =>
-    adminRequest(`/admin/products/${id}`),
+  show: (id) => adminRequest(`/admin/products/${id}`),
 
   create: (body) =>
     adminRequest("/admin/products", {
@@ -134,8 +130,7 @@ export const categoryApi = {
 };
 
 export const userApi = {
-  list: (params) =>
-    adminRequest(withQuery("/users", params)),
+  list: (params) => adminRequest(withQuery("/users", params)),
 
   create: (body) =>
     adminRequest("/users", {
@@ -156,13 +151,12 @@ export const userApi = {
 };
 
 export async function fetchProductOptions() {
-  const [categories, brands, skinTypes, skinConcerns] =
-    await Promise.all([
-      categoryApi.list(),
-      fetchAllPages("/brands"),
-      fetchAllPages("/skin-types"),
-      fetchAllPages("/skin-concerns"),
-    ]);
+  const [categories, brands, skinTypes, skinConcerns] = await Promise.all([
+    categoryApi.list(),
+    fetchAllPages("/brands"),
+    fetchAllPages("/skin-types"),
+    fetchAllPages("/skin-concerns"),
+  ]);
 
   const toOptions = (records) =>
     records.map((record) => ({
@@ -179,11 +173,14 @@ export async function fetchProductOptions() {
 }
 
 export const orderApi = {
-  list: (params) =>
-    adminRequest(withQuery("/orders", params)),
+  receipt: (id, signal) =>
+    adminRequest(`/orders/${id}/payment/receipt`, {
+      responseType: "blob",
+      signal,
+    }),
+  list: (params) => adminRequest(withQuery("/orders", params)),
 
-  show: (id) =>
-    adminRequest(`/orders/${id}`),
+  show: (id) => adminRequest(`/orders/${id}`),
 
   updateStatus: (id, status) =>
     adminRequest(`/admin/orders/${id}/status`, {

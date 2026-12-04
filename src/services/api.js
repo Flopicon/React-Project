@@ -1,3 +1,4 @@
+
 export const API_BASE = (
   import.meta.env.VITE_API_URL || "http://localhost:8001/api"
 ).replace(/\/+$/, "");
@@ -19,6 +20,7 @@ export async function apiRequest(
     body,
     headers = {},
     signal,
+    responseType = "json",
   } = {}
 ) {
   const response = await fetch(
@@ -41,6 +43,11 @@ export async function apiRequest(
       signal,
     }
   );
+
+  // Support binary responses for payment receipts
+  if (response.ok && responseType === "blob") {
+    return response.blob();
+  }
 
   const data = response.status === 204
     ? null
