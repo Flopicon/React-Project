@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react'
 import {
   Alert,
+  Button,
   Card,
   Col,
   Row,
   Statistic,
   Spin,
   Typography,
+  Table,
+  Tag,
+  Space,
 } from 'antd'
 
 import {
@@ -16,128 +20,224 @@ import {
   CheckCircleOutlined,
   WarningOutlined,
   ClockCircleOutlined,
+  ReloadOutlined,
 } from '@ant-design/icons'
 
-import {
-  fetchAllPages,
-} from '../services/adminService'
+import { Link } from 'react-router'
+import { dashboardApi } from '../services/adminService'
 
 const { Title, Text } = Typography
 
+const statusColors = {
+  pending: 'orange',
+  confirmed: 'blue',
+  processing: 'cyan',
+  out_for_delivery: 'purple',
+  delivered: 'green',
+  cancelled: 'red',
+  paid: 'green',
+  failed: 'red',
+  refunded: 'default',
+}
+
+function formatStatus(status) {
+  return status
+    ? status.replaceAll('_', ' ').toUpperCase()
+    : 'N/A'
+}
+
+function formatMoney(amount) {
+  return `$${Number(amount ?? 0).toFixed(2)}`
+}
+
+function formatDate(value) {
+  if (!value) return '-'
+
+  return new Date(value).toLocaleString('en-GB', {
+    timeZone: 'Asia/Phnom_Penh',
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  })
+}
+
 function HomePage() {
-  const [products, setProducts] = useState([])
-  const [orders, setOrders] = useState([])
-  const [payments, setPayments] = useState([])
+  const [dashboard, setDashboard] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [revision, setRevision] = useState(0)
 
   useEffect(() => {
-    let active = true
+    const controller = new AbortController()
 
     async function loadDashboard() {
+      setLoading(true)
+      setError(null)
+
       try {
-        const result = await Promise.all([
-          fetchAllPages('/admin/products', 'per_page'),
-          fetchAllPages('/orders', 'limit'),
-          fetchAllPages('/payment'),
-        ])
+        const response = await dashboardApi.get(
+          controller.signal
+        )
 
-        if (!active) return
+        if (!response?.data?.statistics) {
+          throw new Error('Invalid dashboard response.')
+        }
 
-        setProducts(result[0])
-        setOrders(result[1])
-        setPayments(result[2])
+        if (!controller.signal.aborted) {
+          setDashboard(response.data)
+        }
       } catch (error) {
-        if (active) setError(error.message)
+        if (!controller.signal.aborted) {
+          setError(error.message)
+        }
       } finally {
-        if (active) setLoading(false)
+        if (!controller.signal.aborted) {
+          setLoading(false)
+        }
       }
     }
 
     loadDashboard()
 
-    return () => {
-      active = false
-    }
-  }, [])
+    return () => controller.abort()
+  }, [revision])
 
-  const activeProducts = products.filter(
-    (product) => product.is_active
-  )
-
-  const inStock = activeProducts.filter(
-    (product) => Number(product.stock) > 0
-  ).length
-
-  const outOfStock = activeProducts.filter(
-    (product) => Number(product.stock) === 0
-  ).length
-
-  const pendingOrders = orders.filter(
-    (order) => order.status === 'pending'
-  ).length
-
-  const paidAmount = payments
-    .filter((payment) => payment.payment_status === 'paid')
-    .reduce(
-      (sum, payment) => sum + Number(payment.total_amount),
-      0
-    )
-
-  const awaitingVerification = payments.filter(
-    (payment) =>
-      payment.payment_method === 'qr' &&
-      payment.payment_status === 'pending' &&
-      payment.payment_submitted_at
-  ).length
+  const stats = dashboard?.statistics ?? {}
 
   const statistics = [
     {
       title: 'Active Products',
-      value: activeProducts.length,
+      value: stats.active_products,
       icon: <AppstoreOutlined />,
     },
     {
       title: 'Total Orders',
-      value: orders.length,
+      value: stats.total_orders,
       icon: <ShoppingCartOutlined />,
     },
     {
       title: 'Pending Orders',
-      value: pendingOrders,
+      value: stats.pending_orders,
       icon: <ClockCircleOutlined />,
     },
     {
       title: 'Products In Stock',
-      value: inStock,
+      value: stats.in_stock,
       icon: <CheckCircleOutlined />,
     },
     {
       title: 'Out of Stock',
-      value: outOfStock,
+      value: stats.out_of_stock,
       icon: <WarningOutlined />,
     },
     {
       title: 'Recorded Paid Amount',
-      value: paidAmount,
+      value: stats.recorded_paid_amount,
       prefix: '$',
       precision: 2,
       icon: <DollarOutlined />,
     },
     {
       title: 'Awaiting QR Verification',
-      value: awaitingVerification,
+      value: stats.awaiting_qr_verification,
       icon: <ClockCircleOutlined />,
+    },
+    {
+      title: "Today's Sales",
+      value: stats.today_sales,
+      prefix: '$',
+      precision: 2,
+      icon: <DollarOutlined />,
+    },
+    {
+      title: 'Low-stock Products',
+      value: stats.low_stock,
+      icon: <WarningOutlined />,
+    },
+  ]
+
+  const orderColumns = [
+    {
+      title: 'Order',
+      dataIndex: 'id',
+      render: (id) => `#${id}`,
+    },
+    {
+      title: 'Total',
+      dataIndex: 'total_amount',
+      render: formatMoney,
+    },
+    {
+      title: 'Order Status',
+      dataIndex: 'status',
+      render: (status) => (
+        <Tag color={statusColors[status]}>
+          {formatStatus(status)}
+        </Tag>
+      ),
+    },
+    {
+      title: 'Payment',
+      render: (_, order) => {
+        const status = order.payments?.payment_status
+
+        return (
+          <Tag color={statusColors[status]}>
+            {formatStatus(status)}
+          </Tag>
+        )
+      },
+    },
+    {
+      title: 'Ordered At',
+      dataIndex: 'ordered_at',
+      render: formatDate,
+    },
+  ]
+
+  const stockColumns = [
+    {
+      title: 'Product',
+      dataIndex: 'name',
+    },
+    {
+      title: 'Stock',
+      dataIndex: 'stock',
+      render: (stock) => (
+        <Tag color="orange">{stock} left</Tag>
+      ),
+    },
+    {
+      title: 'Price',
+      dataIndex: 'price',
+      render: formatMoney,
     },
   ]
 
   return (
     <section className="home-page">
-      <Title level={2}>Dashboard</Title>
+      <Row
+        justify="space-between"
+        align="middle"
+        gutter={[16, 16]}
+      >
+        <Col>
+          <Title level={2}>Dashboard</Title>
 
-      <Text type="secondary">
-        Monitor Prettier's inventory, orders and payments.
-      </Text>
+          <Text type="secondary">
+            Monitor Prettier's inventory, orders and payments.
+          </Text>
+        </Col>
+
+        <Col>
+          <Button
+            icon={<ReloadOutlined />}
+            loading={loading}
+            onClick={() => setRevision((value) => value + 1)}
+          >
+            Refresh
+          </Button>
+        </Col>
+      </Row>
 
       {error ? (
         <Alert
@@ -146,6 +246,14 @@ function HomePage() {
           showIcon
           message="Unable to load dashboard"
           description={error}
+          action={
+            <Button
+              size="small"
+              onClick={() => setRevision((value) => value + 1)}
+            >
+              Retry
+            </Button>
+          }
         />
       ) : (
         <Spin spinning={loading}>
@@ -159,17 +267,23 @@ function HomePage() {
                 xl={6}
               >
                 <Card>
-                  <div style={{
-                    fontSize: 24,
-                    color: '#1677ff',
-                    marginBottom: 12,
-                  }}>
+                  <div
+                    style={{
+                      fontSize: 24,
+                      color: '#1677ff',
+                      marginBottom: 12,
+                    }}
+                  >
                     {stat.icon}
                   </div>
 
                   <Statistic
                     title={stat.title}
-                    value={loading ? '—' : stat.value}
+                    value={
+                      stat.value == null
+                        ? '-'
+                        : Number(stat.value)
+                    }
                     prefix={stat.prefix}
                     precision={stat.precision}
                   />
@@ -177,6 +291,64 @@ function HomePage() {
               </Col>
             ))}
           </Row>
+
+          {dashboard && (
+            <Space
+              direction="vertical"
+              size={24}
+              style={{
+                width: '100%',
+                marginTop: 24,
+              }}
+            >
+              <Card
+                title="Recent Orders"
+                extra={
+                  <Link to="/admin/orders">
+                    View all orders
+                  </Link>
+                }
+              >
+                <Table
+                  rowKey="id"
+                  columns={orderColumns}
+                  dataSource={dashboard.recent_orders ?? []}
+                  pagination={false}
+                  scroll={{ x: 650 }}
+                  size="middle"
+                />
+              </Card>
+
+              <Card
+                title="Low-stock Alerts"
+                extra={
+                  <Link to="/admin/products">
+                    Manage products
+                  </Link>
+                }
+              >
+                <Text type="secondary">
+                  Active products with 1 to{' '}
+                  {dashboard.low_stock_threshold} units remaining.
+                </Text>
+
+                <Table
+                  style={{ marginTop: 16 }}
+                  rowKey="id"
+                  columns={stockColumns}
+                  dataSource={
+                    dashboard.low_stock_products ?? []
+                  }
+                  pagination={false}
+                  scroll={{ x: 400 }}
+                  size="middle"
+                  locale={{
+                    emptyText: 'No low-stock products.',
+                  }}
+                />
+              </Card>
+            </Space>
+          )}
         </Spin>
       )}
     </section>

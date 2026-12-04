@@ -210,3 +210,7 @@ export const orderApi = {
       body: { refund_confirmed: true },
     }),
 };
+export const dashboardApi = {
+  get: (signal) =>
+    adminRequest("/admin/dashboard", { signal }),
+};
