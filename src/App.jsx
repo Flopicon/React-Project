@@ -219,7 +219,7 @@ function App() {
   }
 
   return (
-    <CartProvider user={customer} authToken={customer?.token}>
+    <CartProvider key={user?.token || "guest"} user={user} authToken={user?.token}>
       <Routes>
         <Route path="/" element={<Navigate to="/shop" replace />} />
 
@@ -257,7 +257,7 @@ function App() {
           <Route
             path="/shop/cart"
             element={
-              <CartCheckoutPage user={customer} authToken={customer?.token} />
+              <CartCheckoutPage user={user} authToken={user?.token} onLogout={handleLogout} />
             }
           />
 
@@ -271,7 +271,7 @@ function App() {
             <Route
               path="/shop/checkout"
               element={
-                <CartCheckoutPage user={customer} authToken={customer?.token} />
+                <CartCheckoutPage user={user} authToken={user?.token} onLogout={handleLogout} />
               }
             />
 

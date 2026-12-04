@@ -77,6 +77,8 @@ export function CartProvider({
   const { message } = App.useApp();
 
   const isAuthenticated = Boolean(user && authToken);
+  const isCustomer = isAuthenticated && user.role === "customer";
+  const isBlocked = isAuthenticated && !isCustomer;
   const sessionKey = isAuthenticated
     ? authToken
     : "guest";
@@ -114,6 +116,14 @@ export function CartProvider({
       setMergeError(null);
       setServerTotals(null);
       setUpdating(false);
+
+      if (isBlocked) {
+        setItems([]);
+        setLoading(false);
+        setMerging(false);
+        setReadySession(sessionKey);
+        return;
+      }
 
       if (!isAuthenticated) {
         setItems(readGuestCart());
@@ -173,11 +183,11 @@ export function CartProvider({
     return () => {
       active = false;
     };
-  }, [isAuthenticated, authToken, sessionKey]);
+  }, [isAuthenticated, isBlocked, authToken, sessionKey]);
 
   async function retryMerge() {
     if (
-      !isAuthenticated ||
+      !isCustomer ||
       busyRef.current ||
       loading ||
       merging
@@ -242,6 +252,10 @@ export function CartProvider({
   }
 
   function canModifyCart() {
+    if (isBlocked) {
+      message.warning("Please use a customer account to make purchases.");
+      return false;
+    }
     if (
       loading ||
       merging ||
@@ -449,7 +463,7 @@ export function CartProvider({
   }
 
   const visibleItems =
-    readySession === sessionKey ? items : [];
+    !isBlocked && readySession === sessionKey ? items : [];
 
   const computed = useMemo(() => {
     const localSubtotal = visibleItems.reduce(
@@ -492,6 +506,7 @@ export function CartProvider({
   );
 
   const canCheckout =
+    !isBlocked &&
     visibleItems.length > 0 &&
     !loading &&
     !merging &&
@@ -507,6 +522,7 @@ export function CartProvider({
     updating,
     mergeError,
     isAuthenticated,
+    isBlocked,
     hasUnavailableItems,
     canCheckout,
     ...computed,

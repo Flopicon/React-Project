@@ -291,8 +291,10 @@ function formatAddressLine(addr) {
     .join(", ");
 }
 
-export default function CartCheckoutPage({ user, authToken }) {
+export default function CartCheckoutPage({ user, authToken, onLogout }) {
   const navigate = useNavigate();
+  const [switchingAccount, setSwitchingAccount] = useState(false);
+  const isBlocked = Boolean(user && user.role !== "customer");
   const {
     items,
     subtotal,
@@ -438,7 +440,7 @@ export default function CartCheckoutPage({ user, authToken }) {
   }
 
   function openCheckout() {
-    if (!canCheckout) return;
+    if (isBlocked || !canCheckout) return;
     if (!user || !authToken) {
       navigate("/shop/login", { state: { redirectTo: "/shop/cart" } });
       return;
@@ -448,7 +450,7 @@ export default function CartCheckoutPage({ user, authToken }) {
 
   async function handlePlaceOrder(e) {
     e.preventDefault();
-    if (submissionLock.current || activeOrder || !canCheckout || addressesLoading || !authToken) return;
+    if (isBlocked || submissionLock.current || activeOrder || !canCheckout || addressesLoading || !authToken) return;
     submissionLock.current = true;
     setError("");
     setSubmitting(true);
@@ -469,7 +471,7 @@ export default function CartCheckoutPage({ user, authToken }) {
   }
 
   async function handleConfirmKhqrPayment() {
-    if (submissionLock.current || !activeOrder || !receiptFile || expired) return;
+    if (isBlocked || submissionLock.current || !activeOrder || !receiptFile || expired) return;
     submissionLock.current = true;
     setError("");
     setSubmitting(true);
@@ -483,6 +485,24 @@ export default function CartCheckoutPage({ user, authToken }) {
       submissionLock.current = false;
       setSubmitting(false);
     }
+  }
+
+  if (isBlocked) {
+    return (
+      <div style={{ maxWidth: 760, margin: "0 auto", padding: "32px 24px" }}>
+        <Alert type="info" showIcon message="Customer account required"
+          description="You are signed in with a non-customer account. Please switch to a customer account to make purchases." />
+        <div style={{ display: "flex", gap: 12, marginTop: 20, flexWrap: "wrap" }}>
+          <Button disabled={switchingAccount} onClick={() => navigate("/shop/products")}>Continue Browsing</Button>
+          <Button type="primary" loading={switchingAccount} onClick={async () => {
+            if (switchingAccount) return;
+            setSwitchingAccount(true);
+            await onLogout();
+            navigate("/shop/login", { state: { redirectTo: "/shop/cart" } });
+          }}>Switch Account</Button>
+        </div>
+      </div>
+    );
   }
 
   const modalTitle =
