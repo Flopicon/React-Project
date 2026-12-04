@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import {
   Layout,
+  ConfigProvider,
   Breadcrumb,
   Typography,
   Button,
@@ -43,7 +44,8 @@ function MainLayout({ onLogout }) {
   ]
 
   return (
-    <Layout style={{ minHeight: '100vh' }}>
+    <ConfigProvider theme={{ token: { fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" } }}>
+    <Layout className="prettier-admin" style={{ minHeight: '100vh' }}>
       <Sider
         collapsible
         collapsed={collapsed}
@@ -125,6 +127,7 @@ function MainLayout({ onLogout }) {
         </Footer>
       </Layout>
     </Layout>
+    </ConfigProvider>
   )
 }
 

@@ -1,0 +1,814 @@
+:where(body:has(.prettier-admin)) {
+  margin: 0;
+  font-family: Inter, Arial, Helvetica, sans-serif;
+  background: #f5f7fa;
+  color: #1f2937;
+}
+
+:where(body:has(.prettier-admin)) button,
+:where(body:has(.prettier-admin)) .primary-link {
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 16px;
+  background: #d77b94;
+  color: #ffffff;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+:where(body:has(.prettier-admin)) button:hover,
+:where(body:has(.prettier-admin)) .primary-link:hover {
+  background: #c96883;
+}
+
+:where(body:has(.prettier-admin)) button:focus-visible,
+:where(body:has(.prettier-admin)) a:focus-visible,
+:where(body:has(.prettier-admin)) input:focus-visible {
+  outline: 3px solid #5af4ff;
+  outline-offset: 3px;
+}
+
+:where(body:has(.prettier-admin)) .app-shell {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  min-height: 100dvh;
+  transition: grid-template-columns 200ms ease;
+}
+
+:where(body:has(.prettier-admin)) .app-shell.sidebar-collapsed {
+  grid-template-columns: 76px minmax(0, 1fr);
+}
+
+:where(body:has(.prettier-admin)) button:hover,
+:where(body:has(.prettier-admin)) .primary-link:hover {
+  background: #c96883;
+}
+
+:where(body:has(.prettier-admin)) button:focus-visible,
+:where(body:has(.prettier-admin)) a:focus-visible,
+:where(body:has(.prettier-admin)) input:focus-visible {
+  outline: 3px solid #5af4ff;
+  outline-offset: 3px;
+}
+
+:where(body:has(.prettier-admin)) .app-shell {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  min-height: 100dvh;
+  transition: grid-template-columns 200ms ease;
+}
+
+:where(body:has(.prettier-admin)) .app-shell.sidebar-collapsed {
+  grid-template-columns: 76px minmax(0, 1fr);
+}
+
+:where(body:has(.prettier-admin)) .brand {
+  display: flex;
+  height: 56px;
+  align-items: center;
+  gap: 12px;
+  overflow: hidden;
+  padding: 0 20px;
+  color: #6f5260;
+  font-size: 18px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+:where(body:has(.prettier-admin)) .brand-mark img {
+  display: grid;
+  width: 30px;
+  min-width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 10px;
+  color: #ffffff;
+}
+
+:where(body:has(.prettier-admin)) .sidebar-heading {
+  margin: 30px 12px 8px;
+  color: #a8788a;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+:where(body:has(.prettier-admin)) .sidebar-nav a {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 14px;
+  overflow: hidden;
+  padding: 10px 12px;
+  border-radius: 6px;
+  color: #6f5260;
+  text-decoration: none;
+  white-space: nowrap;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  user-select: none;
+  transition: all 0.2s;
+}
+
+:where(body:has(.prettier-admin)) .sidebar-nav a:hover {
+  background: #fceff3;
+}
+
+:where(body:has(.prettier-admin)) .brand-mark img {
+  display: grid;
+  width: 30px;
+  min-width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 10px;
+  color: #ffffff;
+}
+
+:where(body:has(.prettier-admin)) .sidebar-heading {
+  margin: 30px 12px 8px;
+  color: #91a6b4;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+:where(body:has(.prettier-admin)) .sidebar-nav a {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 14px;
+  overflow: hidden;
+  padding: 10px 12px;
+  border-radius: 6px;
+  color: #6f5260;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+:where(body:has(.prettier-admin)) .sidebar-nav a:hover {
+  background: #fceff3;
+}
+
+:where(body:has(.prettier-admin)) .sidebar-nav a.active {
+  background: #1677ff;
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 15px;
+}
+
+:where(body:has(.prettier-admin)) .window-controls {
+  display: flex;
+  gap: 6px;
+}
+
+:where(body:has(.prettier-admin)) .skip-link {
+  position: absolute;
+  left: -999px;
+}
+
+:where(body:has(.prettier-admin)) .skip-link:focus {
+  left: 16px;
+  top: 12px;
+  z-index: 1;
+  padding: 8px;
+  background: #ffffff;
+}
+
+:where(body:has(.prettier-admin)) .page-content {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 28px 24px;
+}
+
+:where(body:has(.prettier-admin)) .breadcrumb {
+  margin-bottom: 16px;
+  color: #667085;
+  font-size: 14px;
+}
+
+:where(body:has(.prettier-admin)) .breadcrumb span {
+  padding: 0 8px;
+  color: #98a2b3;
+}
+
+:where(body:has(.prettier-admin)) .content-surface {
+  width: 100%;
+  min-height: calc(100dvh - 150px);
+  padding: 34px;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+:where(body:has(.prettier-admin)) h1,
+:where(body:has(.prettier-admin)) h3,
+:where(body:has(.prettier-admin)) p {
+  margin-top: 0;
+}
+
+:where(body:has(.prettier-admin)) .skip-link {
+  position: absolute;
+  left: -999px;
+}
+
+:where(body:has(.prettier-admin)) .skip-link:focus {
+  left: 16px;
+  top: 12px;
+  z-index: 1;
+  padding: 8px;
+  background: #ffffff;
+}
+
+:where(body:has(.prettier-admin)) .page-content {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 28px 24px;
+}
+
+:where(body:has(.prettier-admin)) .breadcrumb {
+  margin-bottom: 16px;
+  color: #667085;
+  font-size: 14px;
+}
+
+:where(body:has(.prettier-admin)) .breadcrumb span {
+  padding: 0 8px;
+  color: #98a2b3;
+}
+
+:where(body:has(.prettier-admin)) .content-surface {
+  width: 100%;
+  min-height: calc(100dvh - 150px);
+  padding: 34px;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+:where(body:has(.prettier-admin)) h1,
+:where(body:has(.prettier-admin)) h3,
+:where(body:has(.prettier-admin)) p {
+  margin-top: 0;
+}
+
+:where(body:has(.prettier-admin)) h1 {
+  max-width: 720px;
+  font-size: 36px;
+  line-height: 1.2;
+}
+
+:where(body:has(.prettier-admin)) .eyebrow {
+  margin-bottom: 8px;
+  color: #1677ff;
+  font-weight: 700;
+}
+
+:where(body:has(.prettier-admin)) .intro-text,
+:where(body:has(.prettier-admin)) .page-description {
+  max-width: 680px;
+  font-size: 20px;
+}
+
+:where(body:has(.prettier-admin)) .overview-banner {
+  width: 100%;
+  height: 600px;
+  overflow: hidden;
+  margin-bottom: 28px;
+  border-radius: 12px;
+}
+
+:where(body:has(.prettier-admin)) .overview-banner img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit:unset;
+}
+
+:where(body:has(.prettier-admin)) .summary-grid,
+:where(body:has(.prettier-admin)) .product-grid {
+  display: grid;
+  gap: 16px;
+}
+
+:where(body:has(.prettier-admin)) .summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-top: 24px;
+}
+
+:where(body:has(.prettier-admin)) .summary-card {
+  min-height: 120px;
+  padding: 24px;
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  border: 1px solid;
+}
+
+:where(body:has(.prettier-admin)) .summary-card span {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+:where(body:has(.prettier-admin)) .summary-card strong {
+  font-size: 28px;
+  font-weight: 700;
+}
+
+:where(body:has(.prettier-admin)) .total-products {
+  background: #f3e8ff;
+  border-color: #d8b4fe;
+}
+
+:where(body:has(.prettier-admin)) .total-products span {
+  font-size: large;
+}
+
+:where(body:has(.prettier-admin)) .total-products strong {
+  color: #7e22ce;
+}
+
+:where(body:has(.prettier-admin)) .daily-sales {
+  background: #fce7f3;
+  border-color: #f9a8d4;
+}
+
+:where(body:has(.prettier-admin)) .daily-sales span {
+  font-size: large;
+}
+
+:where(body:has(.prettier-admin)) .daily-sales strong {
+  color: #be185d;
+}
+
+:where(body:has(.prettier-admin)) .in-stock {
+  background: #dcfce7;
+  border-color: #86efac;
+}
+
+:where(body:has(.prettier-admin)) .in-stock span {
+   font-size: large;
+}
+
+:where(body:has(.prettier-admin)) .in-stock strong {
+  color: #15803d;
+}
+
+:where(body:has(.prettier-admin)) .out-of-stock {
+  background: #fee2e2;
+  border-color: #fca5a5;
+}
+
+:where(body:has(.prettier-admin)) .out-of-stock span {
+  font-size: large;
+}
+
+:where(body:has(.prettier-admin)) .out-of-stock strong {
+  color: #b91c1c;
+}
+
+:where(body:has(.prettier-admin)) .overview-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+  margin-bottom: 32px;
+}
+
+:where(body:has(.prettier-admin)) .product-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08) !important;
+}
+
+:where(body:has(.prettier-admin)) .summary-grid span {
+  color: #475467;
+}
+
+:where(body:has(.prettier-admin)) .product-card {
+  width: 200px;
+  height: 100px;
+  border: 2px solid #08fff3;
+  border-radius: 20px;
+  background: #ffffff;
+  padding: 20px;
+}
+
+:where(body:has(.prettier-admin)) .product-grid {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  margin-top: 28px;
+}
+
+:where(body:has(.prettier-admin)) .product-category {
+  color: #475467;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+:where(body:has(.prettier-admin)) .stock-status {
+  color: #087f5b;
+  font-weight: 700;
+}
+
+:where(body:has(.prettier-admin)) .out-of-stock {
+  color: #b42318;
+}
+
+:where(body:has(.prettier-admin)) .form-section {
+  max-width: 620px;
+}
+
+:where(body:has(.prettier-admin)) .product-form {
+  display: grid;
+  gap: 18px;
+  margin-top: 28px;
+  padding: 24px;
+  border: 1px solid #d9dde3;
+  border-radius: 6px;
+  background: #f8fafc;
+}
+
+:where(body:has(.prettier-admin)) .product-form div {
+  display: grid;
+  gap: 6px;
+}
+
+:where(body:has(.prettier-admin)) label {
+  font-weight: 700;
+}
+
+:where(body:has(.prettier-admin)) input {
+  min-height: 44px;
+  border: 1px solid #98a2b3;
+  border-radius: 4px;
+  padding: 10px;
+}
+
+:where(body:has(.prettier-admin)) .form-message {
+  min-height: 24px;
+  margin-bottom: 0;
+  color: #087f5b;
+  font-weight: 700;
+}
+
+:where(body:has(.prettier-admin)) .empty-message {
+  margin-top: 28px;
+  padding: 20px;
+  border-left: 4px solid #1677ff;
+  background: #eff6ff;
+}
+
+:where(body:has(.prettier-admin)) .example-message {
+  max-width: 620px;
+  margin-top: 28px;
+  padding: 24px;
+  border: 1px solid #d9dde3;
+  border-radius: 6px;
+  background: #f8fafc;
+}
+
+@media (max-width: 600px) {
+:where(body:has(.prettier-admin)) .app-shell,
+:where(body:has(.prettier-admin)) .app-shell.sidebar-collapsed {
+    grid-template-columns: 1fr;
+
+}
+
+:where(body:has(.prettier-admin)) .sidebar {
+    min-height: auto;
+    padding: 12px 16px;
+
+
+}
+
+:where(body:has(.prettier-admin)) .brand {
+    background: transparent;
+    padding: 0;
+
+}
+
+:where(body:has(.prettier-admin)) .sidebar-heading,
+:where(body:has(.prettier-admin)) .sidebar-toggle {
+    display: none;
+
+}
+
+:where(body:has(.prettier-admin)) .sidebar-nav {
+    grid-template-columns: repeat(3, 1fr);
+    margin-top: 12px;
+
+}
+
+:where(body:has(.prettier-admin)) .sidebar-nav a,
+:where(body:has(.prettier-admin)) .sidebar-group-button {
+    justify-content: center;
+    padding: 10px 6px;
+
+}
+
+:where(body:has(.prettier-admin)) .sidebar-nav .nav-label {
+    display: none;
+
+}
+
+:where(body:has(.prettier-admin)) .sidebar-collapsed .nav-label {
+    display: none;
+
+}
+
+:where(body:has(.prettier-admin)) .sidebar-submenu {
+    display: none;
+
+}
+
+:where(body:has(.prettier-admin)) .workspace-bar {
+    min-height: 40px;
+
+}
+
+:where(body:has(.prettier-admin)) .workspace-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+}
+
+:where(body:has(.prettier-admin)) .page-content {
+    padding: 20px 12px;
+
+}
+
+:where(body:has(.prettier-admin)) .summary-grid span {
+  color: #475467;
+}
+
+:where(body:has(.prettier-admin)) .product-card {
+  width: 200px;
+  height: 100px;
+  border: 2px solid #08fff3;
+  border-radius: 20px;
+  background: #ffffff;
+  padding: 20px;
+}
+
+:where(body:has(.prettier-admin)) .product-grid {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  margin-top: 28px;
+}
+
+:where(body:has(.prettier-admin)) .product-category {
+  color: #475467;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+:where(body:has(.prettier-admin)) .stock-status {
+  color: #087f5b;
+  font-weight: 700;
+}
+
+:where(body:has(.prettier-admin)) .out-of-stock {
+  color: #b42318;
+}
+
+:where(body:has(.prettier-admin)) .form-section {
+  max-width: 620px;
+}
+
+:where(body:has(.prettier-admin)) .product-form {
+  display: grid;
+  gap: 18px;
+  margin-top: 28px;
+  padding: 24px;
+  border: 1px solid #d9dde3;
+  border-radius: 6px;
+  background: #f8fafc;
+}
+
+:where(body:has(.prettier-admin)) .product-form div {
+  display: grid;
+  gap: 6px;
+}
+
+:where(body:has(.prettier-admin)) label {
+  font-weight: 700;
+}
+
+:where(body:has(.prettier-admin)) input {
+  min-height: 44px;
+  border: 1px solid #98a2b3;
+  border-radius: 4px;
+  padding: 10px;
+}
+
+:where(body:has(.prettier-admin)) .form-message {
+  min-height: 24px;
+  margin-bottom: 0;
+  color: #087f5b;
+  font-weight: 700;
+}
+
+:where(body:has(.prettier-admin)) .empty-message {
+  margin-top: 28px;
+  padding: 20px;
+  border-left: 4px solid #1677ff;
+  background: #eff6ff;
+}
+
+:where(body:has(.prettier-admin)) .example-message {
+    max-width: 620px;
+    margin-top: 28px;
+    padding: 24px;
+    border: 1px solid #d9dde3;
+    border-radius: 6px;
+    background: #f8fafc;
+}
+}
+
+@media (max-width: 600px) {
+:where(body:has(.prettier-admin)) .app-shell,
+:where(body:has(.prettier-admin)) .app-shell.sidebar-collapsed {
+    grid-template-columns: 1fr;
+
+}
+
+:where(body:has(.prettier-admin)) .sidebar {
+    min-height: auto;
+    padding: 12px 16px;
+
+}
+
+:where(body:has(.prettier-admin)) .brand {
+    background: transparent;
+    padding: 0;
+
+}
+
+:where(body:has(.prettier-admin)) .sidebar-heading,
+:where(body:has(.prettier-admin)) .sidebar-toggle {
+    display: none;
+
+}
+
+:where(body:has(.prettier-admin)) .sidebar-nav {
+    grid-template-columns: repeat(3, 1fr);
+    margin-top: 12px;
+
+}
+
+:where(body:has(.prettier-admin)) .sidebar-nav a,
+:where(body:has(.prettier-admin)) .sidebar-group-button {
+    justify-content: center;
+    padding: 10px 6px;
+
+}
+
+:where(body:has(.prettier-admin)) .sidebar-nav .nav-label {
+    display: none;
+
+}
+
+:where(body:has(.prettier-admin)) .sidebar-collapsed .nav-label {
+    display: none;
+
+}
+
+:where(body:has(.prettier-admin)) .sidebar-submenu {
+    display: none;
+
+}
+
+:where(body:has(.prettier-admin)) .workspace-bar {
+    min-height: 40px;
+
+}
+
+:where(body:has(.prettier-admin)) .workspace-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+}
+
+:where(body:has(.prettier-admin)) .page-content {
+    padding: 20px 12px;
+
+}
+
+:where(body:has(.prettier-admin)) .content-surface {
+    padding: 16px !important;
+
+}
+}
+
+:where(body:has(.prettier-admin)) .ant-form-item,
+:where(body:has(.prettier-admin)) .ant-form-item-control,
+:where(body:has(.prettier-admin)) .ant-form-item-control-input,
+:where(body:has(.prettier-admin)) .ant-form-item-control-input-content {
+  min-width: 0;
+}
+
+:where(body:has(.prettier-admin)) .ant-form-item-control-input-content > .ant-input,
+:where(body:has(.prettier-admin)) .ant-form-item-control-input-content > .ant-input-number,
+:where(body:has(.prettier-admin)) .ant-form-item-control-input-content > .ant-select,
+:where(body:has(.prettier-admin)) .ant-form-item-control-input-content > .ant-picker,
+:where(body:has(.prettier-admin)) .ant-form-item-control-input-content > textarea {
+  max-width: 100%;
+}
+
+:where(body:has(.prettier-admin)) .product-field-row {
+  width: 100%;
+  min-width: 0;
+}
+
+:where(body:has(.prettier-admin)) .product-field-row .ant-form-item {
+  min-width: 0;
+  width: 100%;
+}
+
+:where(body:has(.prettier-admin)) .product-toolbar {
+  display: flex;
+  justify-content: end;
+  gap: 12px;
+  width: 100%;
+  margin-bottom: 16px;
+}
+
+:where(body:has(.prettier-admin)) .product-controls-row {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+
+:where(body:has(.prettier-admin)) .product-toolbar > .product-search {
+  flex: 1 1 0;
+  min-width: 0;
+  width: 0;
+}
+
+:where(body:has(.prettier-admin)) .product-toolbar > .ant-space-compact {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+
+:where(body:has(.prettier-admin)) .product-toolbar-button,
+:where(body:has(.prettier-admin)) .product-toolbar > .product-search,
+:where(body:has(.prettier-admin)) .product-toolbar > .ant-space-compact .ant-btn {
+  height: 40px;
+}
+
+:where(body:has(.prettier-admin)) .product-search .ant-input,
+:where(body:has(.prettier-admin)) .product-search .ant-input-group-addon,
+:where(body:has(.prettier-admin)) .product-search .ant-input-search-button {
+  height: 40px;
+}
+
+:where(body:has(.prettier-admin)) .product-search .ant-input-search-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+:where(body:has(.prettier-admin)) .product-toolbar-button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+:where(body:has(.prettier-admin)) .category-filter-menu {
+
+  padding: 8px;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+}
+
+:where(body:has(.prettier-admin)) .category-filter-menu .ant-menu {
+
+  margin-top: 8px;
+  overflow-y: auto;
+  border-inline-end: 0;
+}
+
+:where(body:has(.prettier-admin)) .ant-pagination {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+:where(body:has(.prettier-admin)) .ant-pagination-options {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+}
+
+:where(body:has(.prettier-admin)) .ant-pagination-options .ant-select {
+  min-width: 96px;
+  max-width: 100%;
+}
+
+:where(body:has(.prettier-admin)) .ant-select-dropdown {
+  max-height: 240px;
+  overflow-y: auto;
+}

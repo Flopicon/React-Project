@@ -20,7 +20,7 @@ function ShopLayout({ user, onLogout }) {
   }
 
   return (
-    <Layout style={layoutStyle}>
+    <Layout className="prettier-shop" style={layoutStyle}>
       {/* Top Fixed Navigation */}
       <NavigationBar user={user} onLogout={onLogout} />
 
