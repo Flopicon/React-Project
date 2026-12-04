@@ -5,6 +5,8 @@ import {
   Col,
   Empty,
   Input,
+  Modal,
+  Descriptions,
   Radio,
   Row,
   Select,
@@ -20,11 +22,22 @@ const { Title, Text } = Typography;
 
 const PINK = "#ed6a73";
 
+function classificationNames(items) {
+  return (Array.isArray(items) ? items : [])
+    .map(item => typeof item === "string" ? item : item?.name)
+    .filter(Boolean);
+}
+
+function skinNames(product) {
+  return classificationNames(product.skin_types ?? product.skinTypes);
+}
+
 
 
 export default function ShopProductsPage({ products = [] }) {
   const { addItem, loading, merging, updating } = useCart();
   const { message } = App.useApp();
+  const [selected, setSelected] = useState(null);
   const [search, setSearch] = useState("");
   const [skinFilter, setSkinFilter] = useState("All");
   const [categoryFilter, setCategoryFilter] = useState("All");
@@ -32,7 +45,7 @@ export default function ShopProductsPage({ products = [] }) {
 
   const safeProducts = Array.isArray(products) ? products : [];
 
-  const skinOptions = useMemo(() => ["All", ...new Set(safeProducts.flatMap(p => p.skinTypes || []))], [safeProducts]);
+  const skinOptions = useMemo(() => ["All", ...new Set(safeProducts.flatMap(p => skinNames(p)))], [safeProducts]);
 
   const categoryOptions = useMemo(() => {
     const unique = new Set(
@@ -53,7 +66,7 @@ export default function ShopProductsPage({ products = [] }) {
         p.brand?.toLowerCase().includes(q) ||
         p.description?.toLowerCase().includes(q);
 
-      const skins = (p.skinTypes || []).map(s => s.toLowerCase());
+      const skins = skinNames(p).map(s => s.toLowerCase());
       const matchesSkin =
         skinFilter === "All" || skins.includes(skinFilter.toLowerCase());
 
@@ -337,6 +350,9 @@ export default function ShopProductsPage({ products = [] }) {
                         </Text>
                       </div>
 
+                      <Button block onClick={() => setSelected(product)} style={{ marginBottom: 8 }}>
+                        View Details
+                      </Button>
                       <Button
                         type="primary"
                         block
@@ -359,6 +375,45 @@ export default function ShopProductsPage({ products = [] }) {
           )}
         </main>
       </div>
+      <Modal
+        title="Product Details"
+        open={Boolean(selected)}
+        onCancel={() => setSelected(null)}
+        footer={null}
+        width={720}
+      >
+        {selected && (
+          <>
+            <Row gutter={[24, 16]} align="middle">
+              <Col xs={24} sm={10}>
+                <img src={selected.image || "/image/product-placeholder.svg"}
+                  alt={selected.name} style={{ width: "100%", height: 240, objectFit: "contain" }} />
+              </Col>
+              <Col xs={24} sm={14}>
+                <Text type="secondary">{selected.brand_name || selected.brand?.name || selected.brand || ""}</Text>
+                <Title level={3}>{selected.name}</Title>
+                <Title level={4} style={{ color: PINK }}>${Number(selected.price).toFixed(2)}</Title>
+                <Tag color={Number(selected.stock) > 0 ? "green" : "red"}>
+                  {Number(selected.stock) > 0 ? `${selected.stock} in stock` : "Out of stock"}
+                </Tag>
+                <Button block type="primary" icon={<ShoppingCartOutlined />}
+                  style={{ marginTop: 16 }}
+                  disabled={Number(selected.stock ?? 0) <= 0 || loading || merging || updating}
+                  onClick={() => handleAdd(selected)}>Add to Cart</Button>
+              </Col>
+            </Row>
+            <Descriptions bordered column={1} style={{ marginTop: 24 }}>
+              <Descriptions.Item label="Category">{selected.category_name || selected.category?.name || selected.category || "Not specified"}</Descriptions.Item>
+              <Descriptions.Item label="Size">{selected.size_value && selected.size_unit ? `${selected.size_value} ${selected.size_unit}` : "Not specified"}</Descriptions.Item>
+              <Descriptions.Item label="Skin Types">{skinNames(selected).join(", ") || "Not specified"}</Descriptions.Item>
+              <Descriptions.Item label="Skin Concerns">{classificationNames(selected.skin_concerns ?? selected.skinConcerns).join(", ") || "Not specified"}</Descriptions.Item>
+              <Descriptions.Item label="Description">{selected.description || "Not specified"}</Descriptions.Item>
+              <Descriptions.Item label="Ingredients">{selected.ingredients || "Not specified"}</Descriptions.Item>
+              <Descriptions.Item label="How to Use">{selected.how_to_use || "Not specified"}</Descriptions.Item>
+            </Descriptions>
+          </>
+        )}
+      </Modal>
     </div>
   );
 }
