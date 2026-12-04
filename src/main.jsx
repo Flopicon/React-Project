@@ -1,22 +1,22 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-// import { BrowserRouter } from 'react-router-dom'
-import { ConfigProvider, App as AntdApp } from 'antd'
-import './index.css'
-import App from './App.jsx'
-import { BrowserRouter } from 'react-router'
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { BrowserRouter } from "react-router";
+import { ConfigProvider, App as AntdApp } from "antd";
+import "./index.css";
+import App from "./App.jsx";
 
-createRoot(document.getElementById('root')).render(
+const appTheme = {
+  token: {
+    colorPrimary: "#1677ff",
+    borderRadius: 8,
+    fontFamily:
+      'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+  },
+};
+
+createRoot(document.getElementById("root")).render(
   <StrictMode>
-    <ConfigProvider
-      theme={{
-        token: {
-          colorPrimary: '#1677ff',
-          borderRadius: 8,
-          fontFamily: `-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif`,
-        },
-      }}
-    >
+    <ConfigProvider theme={appTheme}>
       <AntdApp>
         <BrowserRouter>
           <App />
@@ -24,4 +24,4 @@ createRoot(document.getElementById('root')).render(
       </AntdApp>
     </ConfigProvider>
   </StrictMode>
-)
+);
