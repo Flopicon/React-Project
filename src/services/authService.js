@@ -46,3 +46,27 @@ export async function logoutApi(token) {
     token,
   });
 }
+
+export async function registerApi(values) {
+  const response = await apiRequest("/register", {
+    method: "POST",
+    body: {
+      name: values.name.trim(),
+      email: values.email.trim(),
+      password: values.password,
+      password_confirmation: values.password_confirmation,
+    },
+  });
+
+  const user = response?.data?.user;
+  const token = response?.data?.token;
+
+  if (!user || !token) {
+    throw new Error("Invalid registration response.");
+  }
+
+  return {
+    ...user,
+    token,
+  };
+}

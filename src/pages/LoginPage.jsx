@@ -1,12 +1,16 @@
 import { useState } from "react";
-import { Modal } from "antd";
+import { Modal, Button, Typography } from "antd";
 import { useLocation, useNavigate } from "react-router";
 
 import LoginForm from "../components/LoginForm.jsx";
+import RegisterForm from "../components/RegisterForm.jsx";
 import loginBg from "../assets/login.png";
+
+const { Text } = Typography;
 
 function LoginPage({ onLogin }) {
   const [isLoginOpen, setIsLoginOpen] = useState(true);
+  const [isRegistering, setIsRegistering] = useState(false);
 
   const location = useLocation();
   const navigate = useNavigate();
@@ -45,14 +49,35 @@ function LoginPage({ onLogin }) {
       }}
     >
       <Modal
-        title="Log in"
+        title={isRegistering ? "Create Account" : "Log in"}
         open={isLoginOpen}
         onCancel={handleCancel}
         footer={null}
         centered
         mask={false}
       >
-        <LoginForm onLogin={handleSuccess} />
+        {isRegistering ? (
+          <RegisterForm onLogin={handleSuccess} />
+        ) : (
+          <LoginForm onLogin={handleSuccess} />
+        )}
+
+        <div style={{ textAlign: "center" }}>
+          <Text type="secondary">
+            {isRegistering
+              ? "Already have an account?"
+              : "Don't have an account?"}
+          </Text>
+
+          <Button
+            type="link"
+            onClick={() =>
+              setIsRegistering((previous) => !previous)
+            }
+          >
+            {isRegistering ? "Log in" : "Register"}
+          </Button>
+        </div>
       </Modal>
     </div>
   );
