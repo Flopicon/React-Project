@@ -4,7 +4,7 @@ import { Spin, Result, Button } from "antd";
 
 import { fetchShopProducts } from "./services/shopProductService";
 import { fetchCurrentUser, logoutApi } from "./services/authService";
-
+import BrandsPage from "./pages/BrandsPage.jsx";
 import HomePage from "./pages/HomePage.jsx";
 import ProductsPage from "./pages/ProductsPage.jsx";
 import CategoriesPage from "./pages/CategoriesPage.jsx";
@@ -82,10 +82,7 @@ function App() {
           const currentUser = await fetchCurrentUser(saved.token);
 
           if (active) {
-            localStorage.setItem(
-              USER_STORAGE_KEY,
-              JSON.stringify(currentUser)
-            );
+            localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(currentUser));
 
             setUser(currentUser);
           }
@@ -142,10 +139,7 @@ function App() {
   }, [productsRevision]);
 
   function handleLogin(userData) {
-    localStorage.setItem(
-      USER_STORAGE_KEY,
-      JSON.stringify(userData)
-    );
+    localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userData));
 
     setUser(userData);
   }
@@ -183,11 +177,7 @@ function App() {
         status="error"
         title="Unable to verify your session"
         subTitle={authError}
-        extra={
-          <Button onClick={() => window.location.reload()}>
-            Retry
-          </Button>
-        }
+        extra={<Button onClick={() => window.location.reload()}>Retry</Button>}
       />
     );
   }
@@ -217,9 +207,7 @@ function App() {
           title="Unable to load products"
           subTitle={productsError}
           extra={
-            <Button
-              onClick={() => setProductsRevision((v) => v + 1)}
-            >
+            <Button onClick={() => setProductsRevision((v) => v + 1)}>
               Retry
             </Button>
           }
@@ -235,17 +223,11 @@ function App() {
       <Routes>
         <Route path="/" element={<Navigate to="/shop" replace />} />
 
-        <Route
-          path="/login"
-          element={<Navigate to="/shop/login" replace />}
-        />
+        <Route path="/login" element={<Navigate to="/shop/login" replace />} />
 
         {/* Protected Admin Routes */}
         <Route element={<RequireAuth user={user} role="admin" />}>
-          <Route
-            path="/admin"
-            element={<MainLayout onLogout={handleLogout} />}
-          >
+          <Route path="/admin" element={<MainLayout onLogout={handleLogout} />}>
             <Route index element={<HomePage />} />
 
             <Route path="products" element={<ProductsPage />} />
@@ -256,7 +238,7 @@ function App() {
             />
 
             <Route path="categories" element={<CategoriesPage />} />
-
+            <Route path="brands" element={<BrandsPage />} />
             <Route path="users" element={<UserPage />} />
 
             <Route path="orders" element={<OrdersPage />} />
@@ -264,15 +246,8 @@ function App() {
         </Route>
 
         {/* Public Storefront */}
-        <Route
-          element={
-            <ShopLayout user={user} onLogout={handleLogout} />
-          }
-        >
-          <Route
-            path="/shop"
-            element={renderProductPage(Shop)}
-          />
+        <Route element={<ShopLayout user={user} onLogout={handleLogout} />}>
+          <Route path="/shop" element={renderProductPage(Shop)} />
 
           <Route
             path="/shop/products"
@@ -282,10 +257,7 @@ function App() {
           <Route
             path="/shop/cart"
             element={
-              <CartCheckoutPage
-                user={customer}
-                authToken={customer?.token}
-              />
+              <CartCheckoutPage user={customer} authToken={customer?.token} />
             }
           />
 
@@ -295,24 +267,17 @@ function App() {
           />
 
           {/* Protected Customer Routes */}
-          <Route
-            element={<RequireAuth user={user} role="customer" />}
-          >
+          <Route element={<RequireAuth user={user} role="customer" />}>
             <Route
               path="/shop/checkout"
               element={
-                <CartCheckoutPage
-                  user={customer}
-                  authToken={customer?.token}
-                />
+                <CartCheckoutPage user={customer} authToken={customer?.token} />
               }
             />
 
             <Route
               path="/shop/orders"
-              element={
-                <CustomerOrdersPage authToken={customer?.token} />
-              }
+              element={<CustomerOrdersPage authToken={customer?.token} />}
             />
           </Route>
         </Route>

@@ -214,3 +214,23 @@ export const dashboardApi = {
   get: (signal) =>
     adminRequest("/admin/dashboard", { signal }),
 };
+export const brandApi = {
+  list: () => adminRequest("/brands"),
+
+  create: (body) =>
+    adminRequest("/admin/brands", {
+      method: "POST",
+      body,
+    }),
+
+  update: (id, body) =>
+    adminRequest(`/admin/brands/${id}`, {
+      method: "PUT",
+      body,
+    }),
+
+  remove: (id) =>
+    adminRequest(`/admin/brands/${id}`, {
+      method: "DELETE",
+    }),
+};

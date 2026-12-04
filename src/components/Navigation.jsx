@@ -1,62 +1,68 @@
-import { useLocation, useNavigate } from 'react-router'
-import { Menu } from 'antd'
+import { useLocation, useNavigate } from "react-router";
+import { Menu } from "antd";
 
 import {
   AppstoreOutlined,
   TagsOutlined,
+  TagOutlined,
   HomeOutlined,
   ShopOutlined,
   UserOutlined,
   ShoppingCartOutlined,
-} from '@ant-design/icons'
+} from "@ant-design/icons";
 
-import Logomakeup from '../assets/makeup.png'
+import Logomakeup from "../assets/makeup.png";
 
 function Navigation({ isCollapsed }) {
-  const location = useLocation()
-  const navigate = useNavigate()
+  const location = useLocation();
+  const navigate = useNavigate();
 
   const menuItems = [
     {
-      key: '/admin',
+      key: "/admin",
       icon: <HomeOutlined />,
-      label: 'Overview',
+      label: "Overview",
     },
     {
-      key: '/admin/products',
+      key: "/admin/products",
       icon: <AppstoreOutlined />,
-      label: 'Products',
+      label: "Products",
     },
     {
-      key: '/admin/categories',
+      key: "/admin/categories",
       icon: <TagsOutlined />,
-      label: 'Categories',
+      label: "Categories",
     },
     {
-      key: '/admin/orders',
+      key: "/admin/brands",
+      icon: <TagOutlined />,
+      label: "Brands",
+    },
+    {
+      key: "/admin/orders",
       icon: <ShoppingCartOutlined />,
-      label: 'Orders & Payments',
+      label: "Orders & Payments",
     },
     {
-      key: '/admin/users',
+      key: "/admin/users",
       icon: <UserOutlined />,
-      label: 'Users',
+      label: "Users",
     },
     {
-      key: '/shop',
+      key: "/shop",
       icon: <ShopOutlined />,
-      label: 'Shop',
+      label: "Shop",
     },
-  ]
+  ];
 
   const activeKey =
-    location.pathname === '/admin/add-product'
-      ? '/admin/products'
-      : location.pathname
+    location.pathname === "/admin/add-product"
+      ? "/admin/products"
+      : location.pathname;
 
   function handleMenuClick({ key }) {
-    if (key.startsWith('/')) {
-      navigate(key)
+    if (key.startsWith("/")) {
+      navigate(key);
     }
   }
 
@@ -64,22 +70,14 @@ function Navigation({ isCollapsed }) {
     <div className="nav-container">
       <div
         className="brand"
-        onClick={() => navigate('/admin')}
-        style={{ cursor: 'pointer' }}
+        onClick={() => navigate("/admin")}
+        style={{ cursor: "pointer" }}
       >
         <span className="brand-mark">
-          <img
-            src={Logomakeup}
-            width={30}
-            alt="Prettier logo"
-          />
+          <img src={Logomakeup} width={30} alt="Prettier logo" />
         </span>
 
-        {!isCollapsed && (
-          <span className="nav-label">
-            Prettier Cosmetics
-          </span>
-        )}
+        {!isCollapsed && <span className="nav-label">Prettier Cosmetics</span>}
       </div>
 
       <Menu
@@ -90,11 +88,11 @@ function Navigation({ isCollapsed }) {
         onClick={handleMenuClick}
         style={{
           borderRight: 0,
-          background: 'transparent',
+          background: "transparent",
         }}
       />
     </div>
-  )
+  );
 }
 
-export default Navigation
+export default Navigation;
