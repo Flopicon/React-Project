@@ -1,32 +1,19 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router";
 import {
   Alert,
   Button,
-  Card,
-  Col,
+  Descriptions,
   Divider,
-  Empty,
-  Form,
-  Image,
   Input,
+  Modal,
   Radio,
-  Result,
-  Row,
-  Space,
-  Steps,
+  Select,
+  Switch,
   Tag,
-  Typography,
   Upload,
-  message,
 } from "antd";
-import {
-  LockOutlined,
-  MinusOutlined,
-  PlusOutlined,
-  QrcodeOutlined,
-  UploadOutlined,
-} from "@ant-design/icons";
-import { Link, useLocation, useNavigate } from "react-router";
+import { UploadOutlined } from "@ant-design/icons";
 import { useCart } from "../../context/CartContext";
 import {
   createOrderApi,
@@ -35,1117 +22,1423 @@ import {
   uploadKhqrReceiptApi,
 } from "../../services/cartCheckoutService";
 
-const { Title, Text } = Typography;
+const CAMBODIA_LOCATIONS = {
+  "Phnom Penh": [
+    "Chamkar Mon",
+    "Daun Penh",
+    "Prampir Makara",
+    "Tuol Kork",
+    "Dangkao",
+    "Mean Chey",
+    "Russey Keo",
+    "Sen Sok",
+    "Pur Sen Chey",
+    "Chroy Changvar",
+    "Prek Pnov",
+    "Chbar Ampov",
+    "Boeng Keng Kang",
+    "Kamboul",
+  ],
+  "Banteay Meanchey": [
+    "Serei Saophoan",
+    "Poipet",
+    "Mongkol Borei",
+    "Phnum Srok",
+    "Preah Netr Preah",
+    "Ou Chrov",
+    "Svay Chek",
+    "Malai",
+    "Thma Puok",
+  ],
+  Battambang: [
+    "Battambang",
+    "Banan",
+    "Thma Koul",
+    "Ek Phnom",
+    "Moung Ruessei",
+    "Ratanak Mondol",
+    "Sangkae",
+    "Samlout",
+    "Sampov Lun",
+    "Phnum Proek",
+    "Kamrieng",
+    "Koas Krala",
+    "Rukhak Kiri",
+    "Bavel",
+  ],
+  "Kampong Cham": [
+    "Kampong Cham",
+    "Batheay",
+    "Chamkar Leu",
+    "Cheung Prey",
+    "Kampong Siem",
+    "Kang Meas",
+    "Kaoh Soutin",
+    "Prey Chhor",
+    "Srei Santhor",
+    "Stueng Trang",
+  ],
+  "Kampong Chhnang": [
+    "Kampong Chhnang",
+    "Baribour",
+    "Chol Kiri",
+    "Kampong Leaeng",
+    "Kampong Tralach",
+    "Rolea B'ier",
+    "Sameakki Mean Chey",
+    "Tuek Phos",
+  ],
+  "Kampong Speu": [
+    "Chbar Mon",
+    "Oudong Me Chey",
+    "Basedth",
+    "Kong Pisei",
+    "Aoral",
+    "Phnum Sruoch",
+    "Samraong Tong",
+    "Thpong",
+  ],
+  "Kampong Thom": [
+    "Steung Saen",
+    "Baray",
+    "Kampong Svay",
+    "Prasat Ballangk",
+    "Prasat Sambour",
+    "Sandan",
+    "Santuk",
+    "Stoung",
+    "Taing Kouk",
+  ],
+  Kampot: [
+    "Kampot",
+    "Bokor",
+    "Angkor Chey",
+    "Banteay Meas",
+    "Chhuk",
+    "Chum Kiri",
+    "Dang Tong",
+    "Kampong Trach",
+    "Tuek Chhou",
+  ],
+  Kandal: [
+    "Ta Khmau",
+    "Sampov Poun",
+    "Arey Ksat",
+    "Kandal Stueng",
+    "Kien Svay",
+    "KhSach Kandal",
+    "Kaoh Thum",
+    "Leuk Daek",
+    "Lvea Aem",
+    "Mukh Kampul",
+    "Angk Snuol",
+    "Ponhea Lueu",
+    "S'ang",
+  ],
+  Kep: ["Kep", "Damnak Chang'aeur"],
+  "Koh Kong": [
+    "Khemarak Phoumin",
+    "Botum Sakor",
+    "Kiri Sakor",
+    "Koh Kong",
+    "Mondol Seima",
+    "Srae Ambel",
+    "Thma Bang",
+  ],
+  "Kratié": [
+    "Kratié",
+    "Chhloung",
+    "Prek Prasab",
+    "Sambour",
+    "Snuol",
+    "Chetr Borei",
+  ],
+  Mondulkiri: [
+    "Senmonorom",
+    "Kaev Seima",
+    "Kaoh Nheaek",
+    "Ou Reang",
+    "Pech Chreada",
+  ],
+  "Oddar Meanchey": [
+    "Samraong",
+    "Anlong Veng",
+    "Banteay Ampil",
+    "Chong Kal",
+    "Trapeang Prasat",
+  ],
+  Pailin: ["Pailin", "Sala Krau"],
+  "Preah Sihanouk": [
+    "Sihanoukville",
+    "Kampong Seila",
+    "Koh Rong",
+    "Prey Nob",
+    "Stung Hav",
+  ],
+  "Preah Vihear": [
+    "Preah Vihear",
+    "Chey Saen",
+    "Chhaeb",
+    "Choam Ksant",
+    "Kulen",
+    "Rovieng",
+    "Tbaeng Meanchey",
+  ],
+  "Prey Veng": [
+    "Prey Veng",
+    "Ba Phnum",
+    "Kamchay Mear",
+    "Kanhchriech",
+    "Me Sang",
+    "Peam Chor",
+    "Peam Ro",
+    "Pea Reang",
+    "Preah Sdach",
+    "Pur Rieng",
+    "Sithor Kandal",
+    "Svay Antor",
+  ],
+  Pursat: [
+    "Pursat",
+    "Bakan",
+    "Kandieng",
+    "Krakor",
+    "Phnum Kravanh",
+    "Veal Veng",
+  ],
+  Ratanakiri: [
+    "Banlung",
+    "Andoung Meas",
+    "Ban Lung",
+    "Bar Kaev",
+    "Koun Mom",
+    "Lumphat",
+    "Ou Chum",
+    "Ou Ya Dav",
+    "Ta Veaeng",
+  ],
+  "Siem Reap": [
+    "Siem Reap",
+    "Run Ta Aek",
+    "Angkor Chum",
+    "Angkor Thom",
+    "Banteay Srei",
+    "Chi Kraeng",
+    "Kralanh",
+    "Puok",
+    "Prasat Bakong",
+    "Soutr Nikom",
+    "Srei Snam",
+    "Svay Leu",
+    "Varin",
+  ],
+  "Stung Treng": [
+    "Stung Treng",
+    "Sesan",
+    "Siem Bouk",
+    "Siem Pang",
+    "Thala Barivat",
+  ],
+  "Svay Rieng": [
+    "Svay Rieng",
+    "Bavet",
+    "Chantrea",
+    "Kampong Rou",
+    "Romeas Haek",
+    "Rumduol",
+    "Svay Chrum",
+    "Svay Teab",
+  ],
+  "Takéo": [
+    "Doun Kaev",
+    "Angkor Borei",
+    "Bati",
+    "Bourei Cholsar",
+    "Kiri Vong",
+    "Kaoh Andaet",
+    "Prey Kabbas",
+    "Samraong",
+    "Tram Kak",
+    "Treang",
+  ],
+  "Tboung Khmum": [
+    "Suong",
+    "Dambae",
+    "Krouch Chhmar",
+    "Memot",
+    "Ou Reang Ov",
+    "Ponhea Kraek",
+    "Tboung Khmum",
+  ],
+};
 
-const ORDERS_STORAGE_KEY = "prettier_orders_v1";
+const PROVINCE_OPTIONS = Object.keys(CAMBODIA_LOCATIONS).map((city) => ({
+  label: city,
+  value: city,
+}));
 
-function loadSavedOrders() {
-  try {
-    const raw = localStorage.getItem(ORDERS_STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveOrderToHistory(order) {
-  try {
-    const existing = loadSavedOrders();
-    const filtered = existing.filter((o) => o.id !== order.id);
-    localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify([order, ...filtered]));
-  } catch {
-    // ignore storage errors
-  }
-}
-
-function getTrackingStepIndex(order) {
-  const status = (order?.order_status || "").toLowerCase();
-  if (status.includes("deliver")) return 2;
-  if (status.includes("ship") || status.includes("transit") || status.includes("prepar")) {
-    return 1;
-  }
-  return 0;
+function formatAddressLine(addr) {
+  if (!addr) return "";
+  return [
+    addr.house_number,
+    addr.street,
+    addr.commune_sangkat,
+    addr.district_khan,
+    addr.province_city,
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
 export default function CartCheckoutPage({ user, authToken }) {
   const navigate = useNavigate();
-  const location = useLocation();
-  const isOrdersPage = location.pathname === "/shop/orders";
-
   const {
     items,
-    loading,
-    merging,
-    mergeError,
     subtotal,
     deliveryFee,
     total,
     updateQuantity,
     removeItem,
-    retryMerge,
     clearCartLocal,
   } = useCart();
 
-  const [showCheckoutStep, setShowCheckoutStep] = useState(
-    location.pathname === "/shop/checkout"
-  );
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+
   const [addresses, setAddresses] = useState([]);
-  const [selectedAddressId, setSelectedAddressId] = useState(null);
+  const [selectedAddressId, setSelectedAddressId] = useState("");
   const [useNewAddress, setUseNewAddress] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState("COD");
-  const [submittingOrder, setSubmittingOrder] = useState(false);
-  const [checkoutError, setCheckoutError] = useState(null);
-  const [completedOrder, setCompletedOrder] = useState(null);
-  const [orderHistory, setOrderHistory] = useState(loadSavedOrders);
-  const [showTrackingView, setShowTrackingView] = useState(isOrdersPage);
+  const [newAddress, setNewAddress] = useState({
+    recipient: user?.name || "",
+    phone: "",
+    house_number: "",
+    street: "",
+    commune_sangkat: "",
+    district_khan: "",
+    province_city: "Phnom Penh",
+    is_default: true,
+  });
 
-  // KHQR receipt upload state
+  // "cod" | "khqr"
+  const [paymentMethod, setPaymentMethod] = useState("cod");
+  // "form" -> "khqr_payment" (KHQR only) -> "confirmed"
+  const [modalStage, setModalStage] = useState("form");
+  const [activeOrder, setActiveOrder] = useState(null);
   const [receiptFile, setReceiptFile] = useState(null);
-  const [receiptPreview, setReceiptPreview] = useState(null);
-  const [uploadingReceipt, setUploadingReceipt] = useState(false);
-  const [receiptError, setReceiptError] = useState(null);
-
-  const [addressForm] = Form.useForm();
+  const [receiptPreviewUrl, setReceiptPreviewUrl] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    if (location.pathname === "/shop/checkout") {
-      setShowCheckoutStep(true);
-      setShowTrackingView(false);
-    } else if (location.pathname === "/shop/orders") {
-      setShowTrackingView(true);
-      setOrderHistory(loadSavedOrders());
-    } else {
-      setShowTrackingView(false);
+    if (!checkoutOpen) return;
+    setError("");
+    setModalStage("form");
+    setActiveOrder(null);
+    setReceiptFile(null);
+    setReceiptPreviewUrl("");
+    setNewAddress((prev) => ({
+      ...prev,
+      recipient: prev.recipient || user?.name || "",
+    }));
+  }, [checkoutOpen, user?.name]);
+
+  useEffect(() => {
+    if (!receiptFile) {
+      setReceiptPreviewUrl("");
+      return undefined;
     }
-  }, [location.pathname]);
+    if (receiptFile.type?.startsWith("image/")) {
+      const url = URL.createObjectURL(receiptFile);
+      setReceiptPreviewUrl(url);
+      return () => URL.revokeObjectURL(url);
+    }
+    setReceiptPreviewUrl("");
+    return undefined;
+  }, [receiptFile]);
 
   useEffect(() => {
-    if (!user) return;
     let active = true;
-    fetchSavedAddresses(authToken)
-      .then((list) => {
+    async function loadAddresses() {
+      if (!checkoutOpen || !user?.id) return;
+      try {
+        const list = await fetchSavedAddresses(authToken, user.id);
         if (!active) return;
         setAddresses(list);
-        const def = list.find((a) => a.is_default) || list[0];
-        if (def) {
-          setSelectedAddressId(def.id);
+        if (list.length > 0) {
+          const def = list.find((a) => a.is_default) || list[0];
+          setSelectedAddressId(String(def.id));
+          setUseNewAddress(false);
         } else {
           setUseNewAddress(true);
         }
-      })
-      .catch(() => {
+      } catch {
         if (active) setUseNewAddress(true);
-      });
+      }
+    }
+    loadAddresses();
     return () => {
       active = false;
     };
-  }, [user, authToken]);
+  }, [checkoutOpen, user?.id, authToken]);
 
-  useEffect(() => {
-    return () => {
-      if (receiptPreview) URL.revokeObjectURL(receiptPreview);
-    };
-  }, [receiptPreview]);
+  const districtOptions = useMemo(() => {
+    const list = CAMBODIA_LOCATIONS[newAddress.province_city] || [];
+    return list.map((d) => ({ label: d, value: d }));
+  }, [newAddress.province_city]);
 
-  function handleProceedToCheckout() {
-    if (items.length === 0) {
-      message.warning("Your cart is empty.");
-      return;
-    }
-    if (!user) {
-      navigate("/shop/login", { state: { redirectTo: "/shop/checkout" } });
-      return;
-    }
-    setShowCheckoutStep(true);
-    setTimeout(() => {
-      document
-        .getElementById("checkout-section")
-        ?.scrollIntoView({ behavior: "smooth" });
-    }, 50);
+  const liveAddressPreview = useMemo(
+    () => formatAddressLine(newAddress),
+    [newAddress]
+  );
+
+  function handleProvinceChange(nextProvince) {
+    const districts = CAMBODIA_LOCATIONS[nextProvince] || [];
+    setNewAddress((prev) => ({
+      ...prev,
+      province_city: nextProvince,
+      district_khan: districts.includes(prev.district_khan)
+        ? prev.district_khan
+        : "",
+    }));
   }
 
-  async function resolveDeliveryAddress() {
-    if (!useNewAddress) {
-      return (
-        addresses.find((a) => String(a.id) === String(selectedAddressId)) ||
-        null
-      );
+  async function resolveAddress() {
+    if (!useNewAddress && selectedAddressId) {
+      return addresses.find((a) => String(a.id) === String(selectedAddressId));
     }
-    const values = await addressForm.validateFields();
-    const saved = await createSavedAddress(values, authToken);
-    setAddresses((prev) => [...prev, saved]);
-    setSelectedAddressId(saved.id);
+    if (!newAddress.recipient.trim() || !newAddress.phone.trim()) {
+      throw new Error("Please enter recipient name and phone number.");
+    }
+    if (!newAddress.province_city?.trim()) {
+      throw new Error("Please select or enter a province / city.");
+    }
+    const created = await createSavedAddress(newAddress, authToken, user?.id);
+    setAddresses((prev) => [created, ...prev]);
+    setSelectedAddressId(String(created.id));
     setUseNewAddress(false);
-    return saved;
+    return created;
   }
 
-  async function handlePlaceOrder() {
-    if (submittingOrder) return;
-    setCheckoutError(null);
+  async function handlePlaceOrder(e) {
+    e.preventDefault();
+    setError("");
 
-    if (!user) {
-      navigate("/shop/login", { state: { redirectTo: "/shop/checkout" } });
+    if (!items.length) {
+      setError("Your cart is empty.");
       return;
     }
 
-    if (items.length === 0) {
-      setCheckoutError("Cannot place an order with an empty cart.");
-      return;
-    }
-
-    setSubmittingOrder(true);
+    setSubmitting(true);
     try {
-      const address = await resolveDeliveryAddress();
+      const address = await resolveAddress();
       if (!address) {
-        setCheckoutError("Please select or enter a valid delivery address.");
-        setSubmittingOrder(false);
-        return;
+        throw new Error("Please select or enter a delivery address.");
       }
 
-      const order = await createOrderApi(
-        { items, address, paymentMethod },
+      const snapshotItems = items.map((item) => ({
+        productId: item.productId,
+        name: item.name,
+        price: Number(item.price || 0),
+        quantity: Number(item.quantity || 1),
+      }));
+      const snapshotSubtotal = Number(subtotal || 0);
+      const snapshotDeliveryFee = Number(deliveryFee || 0);
+      const snapshotTotal = Number(total || 0);
+
+      const createdOrder = await createOrderApi(
+        {
+          items: snapshotItems,
+          address,
+          paymentMethod,
+          userId: user?.id,
+        },
         authToken
       );
 
-      saveOrderToHistory(order);
-      setOrderHistory(loadSavedOrders());
-      setCompletedOrder(order);
-      setShowTrackingView(false);
-      clearCartLocal();
-      message.success(`Order ${order.reference || order.id} created.`);
+      const enrichedOrder = {
+        ...createdOrder,
+        items: createdOrder.items?.length ? createdOrder.items : snapshotItems,
+        address: createdOrder.address || address,
+        subtotal: createdOrder.subtotal ?? snapshotSubtotal,
+        delivery_fee: createdOrder.delivery_fee ?? snapshotDeliveryFee,
+        total: createdOrder.total ?? snapshotTotal,
+        payment_method: createdOrder.payment_method || paymentMethod,
+      };
+
+      setActiveOrder(enrichedOrder);
+
+      if (paymentMethod === "khqr") {
+        // Gate behind KHQR payment & receipt upload before Order Confirmed
+        setModalStage("khqr_payment");
+      } else {
+        setModalStage("confirmed");
+        clearCartLocal();
+      }
     } catch (err) {
-      setCheckoutError(err?.message || "Unable to complete checkout.");
+      setError(err.message || "Failed to place order.");
     } finally {
-      setSubmittingOrder(false);
+      setSubmitting(false);
     }
   }
 
-  function handleReceiptChange(info) {
-    const file = info.file?.originFileObj || info.file;
-    setReceiptError(null);
-    if (!file) return;
+  async function handleConfirmKhqrPayment() {
+    if (!activeOrder) return;
+    if (!receiptFile) {
+      setError("Please upload your KHQR payment receipt before confirming.");
+      return;
+    }
 
-    if (receiptPreview) URL.revokeObjectURL(receiptPreview);
-    setReceiptFile(file);
-    setReceiptPreview(URL.createObjectURL(file));
-  }
-
-  async function handleUploadReceipt() {
-    if (!completedOrder || !receiptFile || uploadingReceipt) return;
-    setUploadingReceipt(true);
-    setReceiptError(null);
-
+    setError("");
+    setSubmitting(true);
     try {
       const res = await uploadKhqrReceiptApi(
-        completedOrder.id,
+        activeOrder.id,
         receiptFile,
         authToken
       );
-      const updatedOrder = {
-        ...completedOrder,
+
+      setActiveOrder((prev) => ({
+        ...prev,
         payment_status: res.payment_status || "Pending Verification",
-      };
-      setCompletedOrder(updatedOrder);
-      saveOrderToHistory(updatedOrder);
-      setOrderHistory(loadSavedOrders());
-      message.success("Receipt uploaded. Status: Pending Verification.");
+        order_status: res.order_status || "confirmed",
+        receipt_name: receiptFile.name,
+      }));
+      setModalStage("confirmed");
+      clearCartLocal();
     } catch (err) {
-      setReceiptError(err?.message || "Failed to upload receipt.");
+      setError(err.message || "Could not verify KHQR payment.");
     } finally {
-      setUploadingReceipt(false);
+      setSubmitting(false);
     }
   }
 
-  // DEDICATED ORDER DETAILS & TRACKING VIEW
-  if (showTrackingView || (isOrdersPage && !completedOrder)) {
-    const ordersToShow =
-      orderHistory.length > 0
-        ? orderHistory
-        : completedOrder
-        ? [completedOrder]
-        : [];
-
-    return (
-      <div style={{ maxWidth: 880, margin: "32px auto 64px", padding: "0 20px" }}>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: 12,
-            marginBottom: 24,
-          }}
-        >
-          <Title level={2} style={{ margin: 0 }}>
-            Order Details & Tracking
-          </Title>
-          <Space>
-            {completedOrder && (
-              <Button onClick={() => setShowTrackingView(false)}>
-                Back to Receipt
-              </Button>
-            )}
-            <Button type="primary" onClick={() => navigate("/shop/products")}>
-              Continue Shopping
-            </Button>
-          </Space>
-        </div>
-
-        {ordersToShow.length === 0 ? (
-          <Card style={{ borderRadius: 12 }}>
-            <Empty description="No orders found yet.">
-              <Button type="primary" onClick={() => navigate("/shop/products")}>
-                Browse Products
-              </Button>
-            </Empty>
-          </Card>
-        ) : (
-          <Space direction="vertical" size={20} style={{ width: "100%" }}>
-            {ordersToShow.map((ord) => {
-              const addr = ord.address || {};
-              return (
-                <Card
-                  key={ord.id || ord.reference}
-                  title={`Order ${ord.reference || ord.id}`}
-                  style={{ borderRadius: 12 }}
-                >
-                  <Space wrap style={{ marginBottom: 16 }}>
-                    <Tag color="blue">
-                      Order Status: {ord.order_status || "Pending"}
-                    </Tag>
-                    <Tag color="gold">
-                      Payment Status: {ord.payment_status || "Unpaid"}
-                    </Tag>
-                    <Tag>Method: {ord.payment_method || "COD"}</Tag>
-                  </Space>
-
-                  <Steps
-                    current={getTrackingStepIndex(ord)}
-                    size="small"
-                    style={{ marginBottom: 20 }}
-                    items={[
-                      { title: "Order Placed" },
-                      {
-                        title:
-                          ord.payment_method === "KHQR"
-                            ? "Payment & Prep"
-                            : "Preparing Delivery",
-                      },
-                      { title: "Delivered" },
-                    ]}
-                  />
-
-                  {(ord.items || []).map((item) => (
-                    <div
-                      key={item.productId || item.name}
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        padding: "8px 0",
-                        borderBottom: "1px solid #f0f0f0",
-                      }}
-                    >
-                      <Text>
-                        {item.name} × {item.quantity}
-                      </Text>
-                      <Text strong>
-                        ${(Number(item.price) * Number(item.quantity)).toFixed(2)}
-                      </Text>
-                    </div>
-                  ))}
-
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      marginTop: 12,
-                    }}
-                  >
-                    <Text>Subtotal</Text>
-                    <Text>${Number(ord.subtotal ?? 0).toFixed(2)}</Text>
-                  </div>
-                  <div style={{ display: "flex", justifyContent: "space-between" }}>
-                    <Text>Delivery Fee</Text>
-                    <Text>${Number(ord.delivery_fee ?? 1).toFixed(2)}</Text>
-                  </div>
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      marginTop: 8,
-                    }}
-                  >
-                    <Title level={5} style={{ margin: 0 }}>
-                      Total
-                    </Title>
-                    <Title level={5} style={{ margin: 0 }}>
-                      ${Number(ord.total ?? 0).toFixed(2)}
-                    </Title>
-                  </div>
-
-                  <Divider style={{ margin: "14px 0" }} />
-                  <Text strong>Delivery Address: </Text>
-                  <Text>
-                    {[
-                      addr.recipient,
-                      addr.phone,
-                      addr.house_number,
-                      addr.street,
-                      addr.commune_sangkat,
-                      addr.district_khan,
-                      addr.province_city,
-                    ]
-                      .filter(Boolean)
-                      .join(", ")}
-                  </Text>
-                </Card>
-              );
-            })}
-          </Space>
-        )}
-      </div>
-    );
-  }
-
-  // POST-ORDER CONFIRMATION RECEIPT
-  if (completedOrder) {
-    const addr = completedOrder.address || {};
-    return (
-      <div style={{ maxWidth: 820, margin: "32px auto", padding: "0 20px" }}>
-        <Result
-          status="success"
-          title={`Order Confirmed — ${completedOrder.reference || completedOrder.id}`}
-          subTitle="Your order has been recorded. Payment status and order status are tracked separately."
-        />
-
-        <Card title="Order Summary" style={{ marginBottom: 16 }}>
-          <Space wrap style={{ marginBottom: 12 }}>
-            <Tag color="blue">
-              Order Status: {completedOrder.order_status || "Pending"}
-            </Tag>
-            <Tag color="gold">
-              Payment Status: {completedOrder.payment_status || "Unpaid"}
-            </Tag>
-            <Tag>Method: {completedOrder.payment_method}</Tag>
-          </Space>
-
-          {(completedOrder.items || []).map((item) => (
-            <div
-              key={item.productId}
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                padding: "8px 0",
-                borderBottom: "1px solid #f0f0f0",
-              }}
-            >
-              <Text>
-                {item.name} × {item.quantity}
-              </Text>
-              <Text strong>
-                ${(Number(item.price) * Number(item.quantity)).toFixed(2)}
-              </Text>
-            </div>
-          ))}
-
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              marginTop: 12,
-            }}
-          >
-            <Text>Subtotal</Text>
-            <Text>${Number(completedOrder.subtotal ?? subtotal).toFixed(2)}</Text>
-          </div>
-          <div style={{ display: "flex", justifyContent: "space-between" }}>
-            <Text>Delivery Fee</Text>
-            <Text>${Number(completedOrder.delivery_fee ?? 1).toFixed(2)}</Text>
-          </div>
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              marginTop: 8,
-            }}
-          >
-            <Title level={5} style={{ margin: 0 }}>
-              Total
-            </Title>
-            <Title level={5} style={{ margin: 0 }}>
-              ${Number(completedOrder.total ?? total).toFixed(2)}
-            </Title>
-          </div>
-
-          <Divider />
-          <Text strong>Delivery Address: </Text>
-          <Text>
-            {[
-              addr.recipient,
-              addr.phone,
-              addr.house_number,
-              addr.street,
-              addr.commune_sangkat,
-              addr.district_khan,
-              addr.province_city,
-            ]
-              .filter(Boolean)
-              .join(", ")}
-          </Text>
-        </Card>
-
-        {completedOrder.payment_method === "KHQR" && (
-          <Card
-            title="KHQR Payment & Receipt Upload"
-            style={{ marginBottom: 16 }}
-          >
-            <Alert
-              type="warning"
-              showIcon
-              style={{ marginBottom: 12 }}
-              message="Mock KHQR Display — Non-Payable Placeholder"
-              description={`Amount: $${Number(completedOrder.total).toFixed(
-                2
-              )} | Reference: ${
-                completedOrder.khqr?.reference || completedOrder.reference
-              }. Manual bank verification applies; uploading a receipt sets payment status to Pending Verification.`}
-            />
-
-            <div
-              style={{
-                width: 180,
-                height: 180,
-                border: "1px dashed #d9d9d9",
-                borderRadius: 8,
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                justifyContent: "center",
-                marginBottom: 16,
-                background: "#fafafa",
-              }}
-            >
-              <QrcodeOutlined style={{ fontSize: 48 }} />
-              <Text type="secondary" style={{ fontSize: 12, marginTop: 8 }}>
-                MOCK KHQR PLACEHOLDER
-              </Text>
-            </div>
-
-            {receiptError && (
-              <Alert
-                type="error"
-                showIcon
-                style={{ marginBottom: 12 }}
-                message={receiptError}
-              />
-            )}
-
-            <Space direction="vertical" style={{ width: "100%" }}>
-              <Upload
-                accept="image/jpeg,image/png,image/webp"
-                maxCount={1}
-                beforeUpload={() => false}
-                onChange={handleReceiptChange}
-                showUploadList={false}
-              >
-                <Button icon={<UploadOutlined />}>Select Receipt Image</Button>
-              </Upload>
-
-              {receiptPreview && (
-                <img
-                  src={receiptPreview}
-                  alt="Receipt preview"
-                  style={{
-                    maxWidth: 220,
-                    borderRadius: 8,
-                    border: "1px solid #eee",
-                  }}
-                />
-              )}
-
-              <Button
-                type="primary"
-                disabled={!receiptFile}
-                loading={uploadingReceipt}
-                onClick={handleUploadReceipt}
-              >
-                Upload Receipt
-              </Button>
-            </Space>
-          </Card>
-        )}
-
-        <Space>
-          <Button
-            type="primary"
-            onClick={() => {
-              setShowTrackingView(true);
-              navigate("/shop/orders");
-            }}
-          >
-            View Order Details & Tracking
-          </Button>
-          <Button onClick={() => navigate("/shop/products")}>
-            Continue Shopping
-          </Button>
-        </Space>
-      </div>
-    );
-  }
+  const modalTitle =
+    modalStage === "khqr_payment"
+      ? "Pay via ABA KHQR First"
+      : modalStage === "confirmed"
+      ? "Order Confirmed — Order Details"
+      : "Checkout";
 
   return (
-    <div style={{ maxWidth: 1120, margin: "36px auto 64px", padding: "0 24px" }}>
-      <Title level={2} style={{ marginBottom: 24, fontWeight: 700 }}>
+    <div style={{ maxWidth: 1140, margin: "0 auto", padding: "32px 24px" }}>
+      <h1 style={{ margin: "0 0 24px", fontSize: 32, fontWeight: 700 }}>
         Shopping Cart
-      </Title>
+      </h1>
 
-      {mergeError && (
-        <Alert
-          type="error"
-          showIcon
-          style={{ marginBottom: 20 }}
-          message="Cart Merge Issue"
-          description={mergeError}
-          action={
-            <Button size="small" loading={merging} onClick={retryMerge}>
-              Retry Merge
-            </Button>
-          }
-        />
-      )}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns:
+            items.length > 0 ? "minmax(0, 2fr) minmax(300px, 1fr)" : "1fr",
+          gap: 32,
+          alignItems: "start",
+        }}
+      >
+        <div>
+          {items.length === 0 ? (
+            <div
+              style={{
+                background: "#fff",
+                border: "1px solid #e5e7eb",
+                borderRadius: 16,
+                padding: 40,
+                textAlign: "center",
+              }}
+            >
+              <p style={{ color: "#6b7280", marginBottom: 16 }}>
+                Your shopping cart is empty.
+              </p>
+              <Button onClick={() => navigate("/shop/products")}>
+                Continue Shopping
+              </Button>
+            </div>
+          ) : (
+            <div
+              style={{
+                background: "#fff",
+                border: "1px solid #e5e7eb",
+                borderRadius: 16,
+                padding: 24,
+              }}
+            >
+              {items.map((item, idx) => {
+                const id = item.productId;
+                const unitPrice = Number(item.price || 0);
+                const qty = Number(item.quantity || 1);
+                const lineTotal = unitPrice * qty;
 
-      {items.length === 0 && !loading ? (
-        <Card style={{ borderRadius: 12 }}>
-          <Empty description="Your cart is currently empty.">
-            <Link to="/shop/products">
-              <Button type="primary">Browse Products</Button>
-            </Link>
-          </Empty>
-        </Card>
-      ) : (
-        <>
-          {/* TWO-COLUMN CART + ORDER SUMMARY LAYOUT */}
-          <Row gutter={[28, 24]} align="top">
-            {/* LEFT COLUMN: CART ITEMS CARD + CONTINUE SHOPPING */}
-            <Col xs={24} lg={16}>
-              <Card
-                loading={loading}
-                style={{
-                  borderRadius: 12,
-                  borderColor: "#e5e7eb",
-                  boxShadow: "0 1px 4px rgba(0,0,0,0.03)",
-                }}
-                styles={{ body: { padding: "8px 24px" } }}
-              >
-                {items.map((item, idx) => {
-                  const lineTotal = (
-                    Number(item.price) * Number(item.quantity)
-                  ).toFixed(2);
-                  const isAtMaxStock =
-                    Number.isFinite(item.stock) && item.quantity >= item.stock;
-
-                  return (
+                return (
+                  <div
+                    key={id}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 16,
+                      padding: "18px 0",
+                      borderTop: idx === 0 ? "none" : "1px solid #e5e7eb",
+                      flexWrap: "wrap",
+                    }}
+                  >
                     <div
-                      key={item.productId}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 16,
+                        minWidth: 200,
+                        flex: 1,
+                      }}
+                    >
+                      <img
+                        src={item.image || "/image/placeholder.png"}
+                        alt={item.name}
+                        style={{
+                          width: 68,
+                          height: 68,
+                          objectFit: "cover",
+                          borderRadius: 10,
+                          border: "1px solid #f3f4f6",
+                          flexShrink: 0,
+                        }}
+                      />
+                      <div>
+                        <div
+                          style={{
+                            fontWeight: 700,
+                            fontSize: 14,
+                            textTransform: "uppercase",
+                          }}
+                        >
+                          {item.name}
+                        </div>
+                        <div style={{ fontSize: 12, color: "#6b7280" }}>
+                          Gentle daily skincare formula.
+                        </div>
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 14,
+                      }}
+                    >
+                      <span style={{ fontSize: 14, color: "#374151" }}>
+                        ${unitPrice.toFixed(2)}
+                      </span>
+
+                      <div
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          border: "1px solid #d1d5db",
+                          borderRadius: 8,
+                        }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => updateQuantity(id, qty - 1)}
+                          disabled={qty <= 1}
+                          style={{
+                            minHeight: 34,
+                            padding: "4px 10px",
+                            background: "transparent",
+                            color: "#374151",
+                          }}
+                        >
+                          −
+                        </button>
+                        <span
+                          style={{
+                            padding: "0 10px",
+                            fontSize: 14,
+                            fontWeight: 600,
+                          }}
+                        >
+                          {qty}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => updateQuantity(id, qty + 1)}
+                          style={{
+                            minHeight: 34,
+                            padding: "4px 10px",
+                            background: "transparent",
+                            color: "#374151",
+                          }}
+                        >
+                          +
+                        </button>
+                      </div>
+
+                      <span
+                        style={{
+                          minWidth: 64,
+                          textAlign: "right",
+                          fontWeight: 700,
+                          fontSize: 14,
+                        }}
+                      >
+                        ${lineTotal.toFixed(2)}
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={() => removeItem(id)}
+                        style={{
+                          minHeight: 36,
+                          padding: "6px 12px",
+                          background: "#e11d48",
+                          color: "#fff",
+                          borderRadius: 8,
+                          fontSize: 13,
+                        }}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+
+              <div style={{ marginTop: 20 }}>
+                <Button onClick={() => navigate("/shop/products")}>
+                  Continue Shopping
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {items.length > 0 && (
+          <div
+            style={{
+              background: "#ecfdf5",
+              border: "1px solid #a7f3d0",
+              borderRadius: 16,
+              padding: 24,
+            }}
+          >
+            <h2
+              style={{
+                margin: "0 0 16px",
+                fontSize: 18,
+                fontWeight: 700,
+                color: "#064e3b",
+              }}
+            >
+              Order Summary
+            </h2>
+
+            <div style={{ display: "grid", gap: 10, fontSize: 14 }}>
+              <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <span>Subtotal</span>
+                <strong>${Number(subtotal).toFixed(2)}</strong>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <span>Delivery Fee</span>
+                <strong>${Number(deliveryFee).toFixed(2)}</strong>
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  borderTop: "1px solid #a7f3d0",
+                  paddingTop: 12,
+                  fontSize: 16,
+                  fontWeight: 700,
+                  color: "#064e3b",
+                }}
+              >
+                <span>Total</span>
+                <span>${Number(total).toFixed(2)}</span>
+              </div>
+            </div>
+
+            <div
+              style={{
+                marginTop: 16,
+                padding: "10px 12px",
+                borderRadius: 10,
+                background: "#d1fae5",
+                color: "#065f46",
+                fontSize: 12,
+              }}
+            >
+              Fixed ${Number(deliveryFee).toFixed(2)} delivery per order · COD or
+              KHQR accepted
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setCheckoutOpen(true)}
+              style={{
+                width: "100%",
+                marginTop: 16,
+                padding: "12px 16px",
+                background: "#16a34a",
+                color: "#fff",
+                borderRadius: 10,
+                fontSize: 14,
+              }}
+            >
+              Proceed to Checkout
+            </button>
+
+            <div
+              style={{
+                marginTop: 10,
+                textAlign: "center",
+                fontSize: 11,
+                color: "#047857",
+              }}
+            >
+              Secure checkout · Payment status tracked separately
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* POPUP MODAL: Address, Payment Method, KHQR Gate & Order Review */}
+      <Modal
+        title={modalTitle}
+        open={checkoutOpen}
+        onCancel={() => {
+          setCheckoutOpen(false);
+          setError("");
+        }}
+        footer={null}
+        width={640}
+        destroyOnClose
+      >
+        {modalStage === "form" && (
+          <form
+            onSubmit={handlePlaceOrder}
+            style={{ display: "grid", gap: 18, marginTop: 12 }}
+          >
+            <div
+              style={{
+                border: "1px solid #e5e7eb",
+                borderRadius: 12,
+                padding: 16,
+              }}
+            >
+              <div style={{ fontWeight: 700, marginBottom: 10 }}>
+                1. Delivery Address
+              </div>
+
+              <div style={{ display: "grid", gap: 10 }}>
+                {addresses.map((addr) => (
+                  <label
+                    key={addr.id}
+                    style={{
+                      display: "flex",
+                      alignItems: "flex-start",
+                      gap: 10,
+                      border:
+                        !useNewAddress &&
+                        String(selectedAddressId) === String(addr.id)
+                          ? "1.5px solid #d77b94"
+                          : "1px solid #e5e7eb",
+                      background:
+                        !useNewAddress &&
+                        String(selectedAddressId) === String(addr.id)
+                          ? "#fceff3"
+                          : "#fff",
+                      borderRadius: 10,
+                      padding: 12,
+                      cursor: "pointer",
+                      fontWeight: 400,
+                    }}
+                  >
+                    <input
+                      type="radio"
+                      name="deliveryAddress"
+                      checked={
+                        !useNewAddress &&
+                        String(selectedAddressId) === String(addr.id)
+                      }
+                      onChange={() => {
+                        setUseNewAddress(false);
+                        setSelectedAddressId(String(addr.id));
+                      }}
+                    />
+                    <div>
+                      <strong>{addr.recipient}</strong> ({addr.phone}) —{" "}
+                      {formatAddressLine(addr)}
+                      {addr.is_default && (
+                        <Tag color="pink" style={{ marginLeft: 8 }}>
+                          Default
+                        </Tag>
+                      )}
+                    </div>
+                  </label>
+                ))}
+
+                <label
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    cursor: "pointer",
+                    fontWeight: 600,
+                    marginTop: 4,
+                  }}
+                >
+                  <input
+                    type="radio"
+                    name="deliveryAddress"
+                    checked={useNewAddress}
+                    onChange={() => setUseNewAddress(true)}
+                  />
+                  <span>Use a new address</span>
+                </label>
+
+                {useNewAddress && (
+                  <div
+                    style={{
+                      background: "#fafafa",
+                      border: "1px solid #e5e7eb",
+                      borderRadius: 12,
+                      padding: 14,
+                      display: "grid",
+                      gap: 12,
+                      marginTop: 4,
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns:
+                          "repeat(auto-fit, minmax(210px, 1fr))",
+                        gap: 10,
+                      }}
+                    >
+                      <div>
+                        <div
+                          style={{
+                            fontSize: 12,
+                            fontWeight: 600,
+                            marginBottom: 4,
+                            color: "#374151",
+                          }}
+                        >
+                          Recipient Name *
+                        </div>
+                        <Input
+                          placeholder="e.g. Chin Rothsophea"
+                          value={newAddress.recipient}
+                          onChange={(e) =>
+                            setNewAddress({
+                              ...newAddress,
+                              recipient: e.target.value,
+                            })
+                          }
+                        />
+                      </div>
+
+                      <div>
+                        <div
+                          style={{
+                            fontSize: 12,
+                            fontWeight: 600,
+                            marginBottom: 4,
+                            color: "#374151",
+                          }}
+                        >
+                          Phone Number *
+                        </div>
+                        <Input
+                          placeholder="e.g. 012 345 678"
+                          value={newAddress.phone}
+                          onChange={(e) =>
+                            setNewAddress({
+                              ...newAddress,
+                              phone: e.target.value,
+                            })
+                          }
+                        />
+                      </div>
+
+                      <div>
+                        <div
+                          style={{
+                            fontSize: 12,
+                            fontWeight: 600,
+                            marginBottom: 4,
+                            color: "#374151",
+                          }}
+                        >
+                          Province / City *
+                        </div>
+                        <Select
+                          showSearch
+                          style={{ width: "100%" }}
+                          options={PROVINCE_OPTIONS}
+                          value={newAddress.province_city}
+                          onChange={handleProvinceChange}
+                          placeholder="Select province / city"
+                        />
+                      </div>
+
+                      <div>
+                        <div
+                          style={{
+                            fontSize: 12,
+                            fontWeight: 600,
+                            marginBottom: 4,
+                            color: "#374151",
+                          }}
+                        >
+                          District / Khan
+                        </div>
+                        {districtOptions.length > 0 ? (
+                          <Select
+                            allowClear
+                            showSearch
+                            style={{ width: "100%" }}
+                            options={districtOptions}
+                            value={newAddress.district_khan || undefined}
+                            onChange={(val) =>
+                              setNewAddress({
+                                ...newAddress,
+                                district_khan: val || "",
+                              })
+                            }
+                            placeholder="Select district / khan"
+                          />
+                        ) : (
+                          <Input
+                            placeholder="District / Khan"
+                            value={newAddress.district_khan}
+                            onChange={(e) =>
+                              setNewAddress({
+                                ...newAddress,
+                                district_khan: e.target.value,
+                              })
+                            }
+                          />
+                        )}
+                      </div>
+
+                      <div>
+                        <div
+                          style={{
+                            fontSize: 12,
+                            fontWeight: 600,
+                            marginBottom: 4,
+                            color: "#374151",
+                          }}
+                        >
+                          Commune / Sangkat
+                        </div>
+                        <Input
+                          placeholder="e.g. Boeng Keng Kang 1"
+                          value={newAddress.commune_sangkat}
+                          onChange={(e) =>
+                            setNewAddress({
+                              ...newAddress,
+                              commune_sangkat: e.target.value,
+                            })
+                          }
+                        />
+                      </div>
+
+                      <div>
+                        <div
+                          style={{
+                            fontSize: 12,
+                            fontWeight: 600,
+                            marginBottom: 4,
+                            color: "#374151",
+                          }}
+                        >
+                          House / Street
+                        </div>
+                        <Input
+                          placeholder="e.g. #18B, Street 240"
+                          value={newAddress.house_number}
+                          onChange={(e) =>
+                            setNewAddress({
+                              ...newAddress,
+                              house_number: e.target.value,
+                            })
+                          }
+                        />
+                      </div>
+                    </div>
+
+                    <div
                       style={{
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "space-between",
+                        gap: 12,
+                        paddingTop: 4,
                         flexWrap: "wrap",
-                        gap: 16,
-                        padding: "20px 0",
-                        borderBottom:
-                          idx < items.length - 1
-                            ? "1px solid #f0f0f0"
-                            : "none",
                       }}
                     >
-                      {/* Product Image + Name & Description */}
-                      <div
+                      <span style={{ fontSize: 12, color: "#4b5563" }}>
+                        Preview:{" "}
+                        <strong>
+                          {liveAddressPreview || "Enter address fields above"}
+                        </strong>
+                      </span>
+
+                      <label
                         style={{
-                          display: "flex",
+                          display: "inline-flex",
                           alignItems: "center",
-                          gap: 16,
-                          flex: "1 1 240px",
-                          minWidth: 0,
+                          gap: 8,
+                          fontSize: 12,
+                          fontWeight: 500,
+                          cursor: "pointer",
                         }}
                       >
-                        <Image
-                          src={
-                            item.image ||
-                            "https://via.placeholder.com/72?text=Skincare"
+                        <Switch
+                          size="small"
+                          checked={newAddress.is_default}
+                          onChange={(checked) =>
+                            setNewAddress({ ...newAddress, is_default: checked })
                           }
-                          alt={item.name}
-                          width={72}
-                          height={72}
-                          preview={false}
-                          style={{
-                            objectFit: "cover",
-                            borderRadius: 8,
-                            border: "1px solid #f0f0f0",
-                            flexShrink: 0,
-                          }}
-                          fallback="https://via.placeholder.com/72?text=Skincare"
                         />
-                        <div style={{ minWidth: 0 }}>
-                          <div
-                            style={{
-                              fontWeight: 700,
-                              fontSize: 15,
-                              color: "#1f2937",
-                              marginBottom: 4,
-                            }}
-                          >
-                            {item.name}
-                          </div>
-                          <Text
-                            type="secondary"
-                            style={{
-                              fontSize: 12,
-                              display: "block",
-                              lineHeight: 1.4,
-                            }}
-                          >
-                            {item.description ||
-                              "Gentle daily skincare formula."}
-                          </Text>
+                        <span>Save as default</span>
+                      </label>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div
+              style={{
+                border: "1px solid #e5e7eb",
+                borderRadius: 12,
+                padding: 16,
+              }}
+            >
+              <div style={{ fontWeight: 700, marginBottom: 10 }}>
+                2. Payment Method
+              </div>
+
+              <Radio.Group
+                value={paymentMethod}
+                onChange={(e) => setPaymentMethod(e.target.value)}
+                style={{ display: "grid", gap: 10 }}
+              >
+                <Radio value="cod">
+                  <strong>Cash on Delivery (COD)</strong> — Paid to driver at
+                  handover; no separate verification needed.
+                </Radio>
+                <Radio value="khqr">
+                  <strong>KHQR</strong> — Pay via KHQR first &amp; upload
+                  receipt; then review your confirmed order details.
+                </Radio>
+              </Radio.Group>
+            </div>
+
+            {error && <Alert type="error" message={error} showIcon />}
+
+            <div>
+              <button
+                type="submit"
+                disabled={submitting}
+                style={{
+                  background: "#16a34a",
+                  color: "#fff",
+                  borderRadius: 10,
+                  padding: "10px 20px",
+                }}
+              >
+                {submitting
+                  ? "Processing..."
+                  : `Place Order ($${Number(total).toFixed(2)})`}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {modalStage === "khqr_payment" && activeOrder && (
+          <div style={{ display: "grid", gap: 16, marginTop: 12 }}>
+            <Alert
+              type="warning"
+              showIcon
+              message="Pending Payment — Pay via ABA KHQR First"
+              description={`Order ${activeOrder.reference} is not confirmed yet. Pay $${Number(
+                activeOrder.total
+              ).toFixed(2)} first, then upload your receipt to review and confirm your order.`}
+            />
+
+            <div
+              style={{
+                border: "1px solid #e5e7eb",
+                borderRadius: 12,
+                padding: 16,
+                display: "grid",
+                gap: 12,
+              }}
+            >
+              <div style={{ textAlign: "center" }}>
+                <img
+                  src="/image/aba-khqr.jpg"
+                  alt="ABA KHQR - ROTHSOPHEA CHIN"
+                  style={{
+                    maxHeight: 360,
+                    width: "auto",
+                    borderRadius: 10,
+                    border: "1px solid #e5e7eb",
+                  }}
+                />
+              </div>
+
+              <div style={{ display: "grid", gap: 6, fontSize: 13 }}>
+                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                  <span>Account Name:</span>
+                  <strong>ROTHSOPHEA CHIN</strong>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                  <span>ABA USD Account:</span>
+                  <strong>007 794 765</strong>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                  <span>ABA KHR Account:</span>
+                  <strong>007 794 766</strong>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                  <span>Order Reference:</span>
+                  <strong>{activeOrder.reference}</strong>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                  <span>Amount Due:</span>
+                  <strong style={{ color: "#15803d" }}>
+                    ${Number(activeOrder.total).toFixed(2)}
+                  </strong>
+                </div>
+              </div>
+
+              <div>
+                <div
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 600,
+                    marginBottom: 6,
+                  }}
+                >
+                  Upload KHQR Payment Receipt (required)
+                </div>
+                <Upload
+                  beforeUpload={(file) => {
+                    setError("");
+                    setReceiptFile(file);
+                    return false;
+                  }}
+                  onRemove={() => setReceiptFile(null)}
+                  maxCount={1}
+                >
+                  <Button icon={<UploadOutlined />}>Select Receipt</Button>
+                </Upload>
+
+                {receiptPreviewUrl && (
+                  <div style={{ marginTop: 10 }}>
+                    <img
+                      src={receiptPreviewUrl}
+                      alt="Uploaded KHQR receipt preview"
+                      style={{
+                        maxHeight: 160,
+                        borderRadius: 8,
+                        border: "1px solid #d1d5db",
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {error && <Alert type="error" message={error} showIcon />}
+
+            <div style={{ display: "flex", justifyContent: "space-between" }}>
+              <Button
+                disabled={submitting}
+                onClick={() => setModalStage("form")}
+              >
+                Back
+              </Button>
+              <button
+                type="button"
+                disabled={submitting || !receiptFile}
+                onClick={handleConfirmKhqrPayment}
+                style={{
+                  background: "#16a34a",
+                  color: "#fff",
+                  borderRadius: 10,
+                  padding: "10px 20px",
+                  opacity: submitting || !receiptFile ? 0.5 : 1,
+                }}
+              >
+                {submitting
+                  ? "Verifying..."
+                  : "I Have Paid — Review & Confirm Order"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {modalStage === "confirmed" && activeOrder && (
+          <div style={{ display: "grid", gap: 16, marginTop: 12 }}>
+            <Alert
+              type="success"
+              showIcon
+              message="Order Confirmed"
+              description={`Reference: ${activeOrder.reference} · Total: $${Number(
+                activeOrder.total
+              ).toFixed(2)}`}
+            />
+
+            <div
+              style={{
+                border: "1px solid #e5e7eb",
+                borderRadius: 12,
+                padding: 16,
+                background: "#fafafa",
+              }}
+            >
+              <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 10 }}>
+                Order Detail Review
+              </div>
+
+              <Descriptions
+                column={1}
+                size="small"
+                bordered
+                items={[
+                  {
+                    key: "reference",
+                    label: "Order Reference",
+                    children: <strong>{activeOrder.reference}</strong>,
+                  },
+                  {
+                    key: "payment",
+                    label: "Payment Method & Status",
+                    children: (
+                      <span>
+                        {activeOrder.payment_method === "khqr"
+                          ? "ABA KHQR"
+                          : "Cash on Delivery (COD)"}{" "}
+                        <Tag
+                          color={
+                            activeOrder.payment_method === "khqr"
+                              ? "gold"
+                              : "green"
+                          }
+                        >
+                          {activeOrder.payment_method === "khqr"
+                            ? activeOrder.payment_status || "Pending Verification"
+                            : "Pay on Delivery"}
+                        </Tag>
+                      </span>
+                    ),
+                  },
+                  ...(activeOrder.receipt_name
+                    ? [
+                        {
+                          key: "receipt",
+                          label: "Uploaded Receipt",
+                          children: activeOrder.receipt_name,
+                        },
+                      ]
+                    : []),
+                  {
+                    key: "address",
+                    label: "Delivery Address",
+                    children: activeOrder.address ? (
+                      <div>
+                        <strong>{activeOrder.address.recipient}</strong> (
+                        {activeOrder.address.phone})
+                        <div style={{ color: "#4b5563", fontSize: 12 }}>
+                          {formatAddressLine(activeOrder.address)}
                         </div>
                       </div>
+                    ) : (
+                      "—"
+                    ),
+                  },
+                ]}
+              />
 
-                      {/* Unit Price */}
-                      <Text
-                        style={{
-                          fontSize: 14,
-                          color: "#4b5563",
-                          minWidth: 64,
-                          textAlign: "right",
-                        }}
-                      >
-                        ${Number(item.price).toFixed(2)}
-                      </Text>
+              <Divider style={{ margin: "14px 0" }} />
 
-                      {/* Quantity - 1 + Stepper */}
-                      <Space size={8} align="center">
-                        <Button
-                          size="small"
-                          icon={<MinusOutlined style={{ fontSize: 11 }} />}
-                          aria-label={`Decrease quantity of ${item.name}`}
-                          onClick={() =>
-                            updateQuantity(item.productId, item.quantity - 1)
-                          }
-                          style={{ width: 28, height: 28, padding: 0 }}
-                        />
-                        <Text
-                          strong
-                          style={{
-                            minWidth: 22,
-                            textAlign: "center",
-                            display: "inline-block",
-                          }}
-                        >
-                          {item.quantity}
-                        </Text>
-                        <Button
-                          size="small"
-                          icon={<PlusOutlined style={{ fontSize: 11 }} />}
-                          aria-label={`Increase quantity of ${item.name}`}
-                          disabled={isAtMaxStock}
-                          onClick={() =>
-                            updateQuantity(item.productId, item.quantity + 1)
-                          }
-                          style={{ width: 28, height: 28, padding: 0 }}
-                        />
-                      </Space>
+              <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 8 }}>
+                Items Ordered
+              </div>
 
-                      {/* Line Subtotal */}
-                      <Text
-                        strong
-                        style={{
-                          fontSize: 14,
-                          minWidth: 68,
-                          textAlign: "right",
-                          color: "#111827",
-                        }}
-                      >
-                        ${lineTotal}
-                      </Text>
-
-                      {/* Red Remove Button */}
-                      <Button
-                        danger
-                        type="primary"
-                        size="small"
-                        onClick={() => removeItem(item.productId)}
-                        style={{
-                          backgroundColor: "#dc2626",
-                          borderColor: "#dc2626",
-                          fontWeight: 500,
-                          borderRadius: 6,
-                        }}
-                      >
-                        Remove
-                      </Button>
+              <div style={{ display: "grid", gap: 8, fontSize: 13 }}>
+                {(activeOrder.items || []).map((line, i) => {
+                  const qty = Number(line.quantity || 1);
+                  const price = Number(line.price || 0);
+                  return (
+                    <div
+                      key={line.productId || i}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                      }}
+                    >
+                      <span>
+                        {line.name} <strong>× {qty}</strong>
+                      </span>
+                      <span>${(price * qty).toFixed(2)}</span>
                     </div>
                   );
                 })}
-              </Card>
-
-              <div style={{ marginTop: 16 }}>
-                <Button
-                  onClick={() => navigate("/shop/products")}
-                  style={{
-                    borderRadius: 6,
-                    color: "#374151",
-                    borderColor: "#d1d5db",
-                  }}
-                >
-                  Continue Shopping
-                </Button>
               </div>
-            </Col>
 
-            {/* RIGHT COLUMN: MINT ORDER SUMMARY CARD */}
-            <Col xs={24} lg={8}>
-              <Card
-                style={{
-                  backgroundColor: "#eaf7ef",
-                  borderColor: "#ccebd7",
-                  borderRadius: 12,
-                }}
-                styles={{ body: { padding: 24 } }}
-              >
-                <Title
-                  level={4}
+              <Divider style={{ margin: "12px 0" }} />
+
+              <div style={{ display: "grid", gap: 6, fontSize: 13 }}>
+                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                  <span>Subtotal</span>
+                  <span>
+                    ${Number(activeOrder.subtotal ?? subtotal).toFixed(2)}
+                  </span>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                  <span>Delivery Fee</span>
+                  <span>
+                    ${Number(activeOrder.delivery_fee ?? deliveryFee).toFixed(2)}
+                  </span>
+                </div>
+                <div
                   style={{
-                    color: "#2e7d5b",
-                    marginTop: 0,
-                    marginBottom: 20,
+                    display: "flex",
+                    justifyContent: "space-between",
+                    fontSize: 15,
                     fontWeight: 700,
+                    paddingTop: 4,
                   }}
                 >
-                  Order Summary
-                </Title>
-
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    marginBottom: 10,
-                  }}
-                >
-                  <Text style={{ color: "#374151" }}>Subtotal</Text>
-                  <Text strong>${subtotal.toFixed(2)}</Text>
+                  <span>Total Paid / Due</span>
+                  <span style={{ color: "#15803d" }}>
+                    ${Number(activeOrder.total).toFixed(2)}
+                  </span>
                 </div>
-
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    marginBottom: 14,
-                  }}
-                >
-                  <Text style={{ color: "#374151" }}>Delivery Fee</Text>
-                  <Text strong>${deliveryFee.toFixed(2)}</Text>
-                </div>
-
-                <Divider style={{ margin: "14px 0", borderColor: "#cde6d6" }} />
-
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    marginBottom: 16,
-                  }}
-                >
-                  <Text strong style={{ fontSize: 16, color: "#111827" }}>
-                    Total
-                  </Text>
-                  <Text strong style={{ fontSize: 18, color: "#111827" }}>
-                    ${total.toFixed(2)}
-                  </Text>
-                </div>
-
-                <div
-                  style={{
-                    backgroundColor: "#ffffff",
-                    border: "1px solid #d1fae5",
-                    borderRadius: 6,
-                    padding: "8px 12px",
-                    marginBottom: 18,
-                    fontSize: 12,
-                    color: "#2e7d5b",
-                  }}
-                >
-                  Fixed $1.00 delivery per order · COD or KHQR accepted
-                </div>
-
-                {!user ? (
-                  <Button
-                    type="primary"
-                    block
-                    size="large"
-                    icon={<LockOutlined />}
-                    onClick={handleProceedToCheckout}
-                    style={{
-                      backgroundColor: "#63a375",
-                      borderColor: "#63a375",
-                      fontWeight: 600,
-                      borderRadius: 6,
-                    }}
-                  >
-                    Sign In to Checkout
-                  </Button>
-                ) : (
-                  <Button
-                    type="primary"
-                    block
-                    size="large"
-                    onClick={handleProceedToCheckout}
-                    style={{
-                      backgroundColor: "#63a375",
-                      borderColor: "#63a375",
-                      fontWeight: 600,
-                      borderRadius: 6,
-                    }}
-                  >
-                    Proceed to Checkout
-                  </Button>
-                )}
-
-                <Text
-                  type="secondary"
-                  style={{
-                    display: "block",
-                    textAlign: "center",
-                    fontSize: 11,
-                    marginTop: 10,
-                  }}
-                >
-                  Secure checkout · Payment status tracked separately
-                </Text>
-              </Card>
-            </Col>
-          </Row>
-
-          {/* CHECKOUT DETAILS (SHOWN WHEN LOGGED IN & CHECKOUT CLICKED) */}
-          {user && showCheckoutStep && (
-            <div id="checkout-section" style={{ marginTop: 32 }}>
-              <Row gutter={[28, 24]}>
-                <Col xs={24} lg={16}>
-                  <Card
-                    title="1. Delivery Address"
-                    style={{ borderRadius: 12, marginBottom: 24 }}
-                  >
-                    {addresses.length > 0 && (
-                      <Radio.Group
-                        style={{ width: "100%", marginBottom: 16 }}
-                        value={useNewAddress ? "NEW" : selectedAddressId}
-                        onChange={(e) => {
-                          if (e.target.value === "NEW") {
-                            setUseNewAddress(true);
-                          } else {
-                            setUseNewAddress(false);
-                            setSelectedAddressId(e.target.value);
-                          }
-                        }}
-                      >
-                        <Space direction="vertical" style={{ width: "100%" }}>
-                          {addresses.map((addr) => (
-                            <Radio key={addr.id} value={addr.id}>
-                              <strong>{addr.recipient}</strong> ({addr.phone}) —{" "}
-                              {[
-                                addr.house_number,
-                                addr.street,
-                                addr.commune_sangkat,
-                                addr.district_khan,
-                                addr.province_city,
-                              ]
-                                .filter(Boolean)
-                                .join(", ")}
-                              {addr.is_default && (
-                                <Tag color="pink" style={{ marginLeft: 8 }}>
-                                  Default
-                                </Tag>
-                              )}
-                            </Radio>
-                          ))}
-                          <Radio value="NEW">Use a new address</Radio>
-                        </Space>
-                      </Radio.Group>
-                    )}
-
-                    {useNewAddress && (
-                      <Form form={addressForm} layout="vertical">
-                        <Row gutter={16}>
-                          <Col xs={24} sm={12}>
-                            <Form.Item
-                              name="recipient"
-                              label="Recipient Name"
-                              rules={[
-                                {
-                                  required: true,
-                                  message: "Recipient is required",
-                                },
-                              ]}
-                            >
-                              <Input />
-                            </Form.Item>
-                          </Col>
-                          <Col xs={24} sm={12}>
-                            <Form.Item
-                              name="phone"
-                              label="Phone Number"
-                              rules={[
-                                {
-                                  required: true,
-                                  message: "Phone number is required",
-                                },
-                              ]}
-                            >
-                              <Input />
-                            </Form.Item>
-                          </Col>
-                        </Row>
-
-                        <Row gutter={16}>
-                          <Col xs={24} sm={8}>
-                            <Form.Item
-                              name="province_city"
-                              label="Province / City"
-                              rules={[
-                                {
-                                  required: true,
-                                  message: "Province or city is required",
-                                },
-                              ]}
-                            >
-                              <Input />
-                            </Form.Item>
-                          </Col>
-                          <Col xs={24} sm={8}>
-                            <Form.Item
-                              name="district_khan"
-                              label="District / Khan"
-                              rules={[
-                                {
-                                  required: true,
-                                  message: "District or khan is required",
-                                },
-                              ]}
-                            >
-                              <Input />
-                            </Form.Item>
-                          </Col>
-                          <Col xs={24} sm={8}>
-                            <Form.Item
-                              name="commune_sangkat"
-                              label="Commune / Sangkat"
-                              rules={[
-                                {
-                                  required: true,
-                                  message: "Commune or sangkat is required",
-                                },
-                              ]}
-                            >
-                              <Input />
-                            </Form.Item>
-                          </Col>
-                        </Row>
-
-                        <Row gutter={16}>
-                          <Col xs={24} sm={12}>
-                            <Form.Item
-                              name="street"
-                              label="Street"
-                              rules={[
-                                { required: true, message: "Street is required" },
-                              ]}
-                            >
-                              <Input />
-                            </Form.Item>
-                          </Col>
-                          <Col xs={24} sm={12}>
-                            <Form.Item
-                              name="house_number"
-                              label="House Number"
-                              rules={[
-                                {
-                                  required: true,
-                                  message: "House number is required",
-                                },
-                              ]}
-                            >
-                              <Input />
-                            </Form.Item>
-                          </Col>
-                        </Row>
-
-                        <Form.Item
-                          name="instructions"
-                          label="Delivery Instructions (Optional)"
-                        >
-                          <Input />
-                        </Form.Item>
-                        <Form.Item
-                          name="maps_link"
-                          label="Google Maps Link (Optional)"
-                        >
-                          <Input />
-                        </Form.Item>
-                      </Form>
-                    )}
-                  </Card>
-
-                  <Card title="2. Payment Method" style={{ borderRadius: 12 }}>
-                    <Radio.Group
-                      value={paymentMethod}
-                      onChange={(e) => setPaymentMethod(e.target.value)}
-                      style={{ marginBottom: 16 }}
-                    >
-                      <Space direction="vertical">
-                        <Radio value="COD">
-                          Cash on Delivery (COD) — Paid to driver at handover;
-                          no separate verification needed.
-                        </Radio>
-                        <Radio value="KHQR">
-                          KHQR — Displays amount and reference; manual
-                          verification applies after receipt upload.
-                        </Radio>
-                      </Space>
-                    </Radio.Group>
-
-                    {checkoutError && (
-                      <Alert
-                        type="error"
-                        showIcon
-                        style={{ marginBottom: 16 }}
-                        message={checkoutError}
-                      />
-                    )}
-
-                    <Button
-                      type="primary"
-                      size="large"
-                      loading={submittingOrder}
-                      disabled={submittingOrder || items.length === 0}
-                      onClick={handlePlaceOrder}
-                      style={{
-                        backgroundColor: "#63a375",
-                        borderColor: "#63a375",
-                        fontWeight: 600,
-                      }}
-                    >
-                      Place Order (${total.toFixed(2)})
-                    </Button>
-                  </Card>
-                </Col>
-              </Row>
+              </div>
             </div>
-          )}
-        </>
-      )}
+
+            <div style={{ textAlign: "right" }}>
+              <Button
+                type="primary"
+                onClick={() => {
+                  setCheckoutOpen(false);
+                  setError("");
+                }}
+              >
+                Done
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }
