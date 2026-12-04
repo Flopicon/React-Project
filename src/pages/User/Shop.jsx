@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Link } from "react-router";
 import { useCart } from "../../context/CartContext";
 
 import {
@@ -7,10 +8,9 @@ import {
   Col,
   Card,
   Button,
-  Input,
-  Select,
+  Modal,
+  Descriptions,
   Tag,
-  Badge,
   Carousel,
   Space,
   Empty,
@@ -18,7 +18,6 @@ import {
 } from "antd";
 
 import {
-  SearchOutlined,
   ShoppingCartOutlined,
 } from "@ant-design/icons";
 
@@ -28,36 +27,29 @@ import banner3 from "../../assets/banner3.png";
 
 const { Title, Text } = Typography;
 
+const PINK = "#ed6a73";
+
+function classificationNames(items) {
+  return (Array.isArray(items) ? items : [])
+    .map(item => typeof item === "string" ? item : item?.name)
+    .filter(Boolean);
+}
+
+function skinNames(product) {
+  return classificationNames(product.skin_types ?? product.skinTypes);
+}
+
+
+
 function Shop({ products }) {
-  const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("all");
+  const [selected, setSelected] = useState(null);
   const { addItem, loading, merging, updating } = useCart();
-
-  // =========================
-  // FILTER PRODUCTS
-  // =========================
-
-  const filteredProducts = products.filter((product) => {
-    const name = product.name?.toLowerCase() || "";
-    const productCategory = product.category || "";
-
-    const matchSearch = name.includes(search.toLowerCase());
-
-    const matchCategory = category === "all" || productCategory === category;
-
-    return matchSearch && matchCategory;
-  });
-
-  // =========================
-  // ADD TO CART
-  // =========================
-
+  const safeProducts = Array.isArray(products) ? products : [];
+  const newArrivals = safeProducts.slice(0, 6);
+  const featuredProducts = safeProducts.slice(6, 12);
   async function handleAddToCart(product) {
     await addItem(product, 1);
   }
-
-  const bestSellers = filteredProducts.slice(0, 6);
-  const newArrivals = filteredProducts.slice(6);
 
   return (
     <>
@@ -153,7 +145,8 @@ function Shop({ products }) {
         .product-image-wrapper {
           width: 100%;
           height: 200px;
-          align-item:center;
+          display: flex;
+          align-items:center;
           justify-content:center;
           overflow: hidden;
         }
@@ -257,6 +250,7 @@ function Shop({ products }) {
             BEST SELLERS
         ========================= */}
 
+        {featuredProducts.length > 0 && (
         <section className="shop-section">
           <Row justify="space-between" align="middle">
             <Col>
@@ -271,7 +265,7 @@ function Shop({ products }) {
           <Divider />
 
           <Row gutter={[24, 24]}>
-            {bestSellers.map((product) => (
+            {featuredProducts.map((product) => (
               <Col key={product.id} xs={24} sm={12} lg={8}>
                 <Card
                   hoverable
@@ -312,9 +306,10 @@ function Shop({ products }) {
 
 
                     <Text strong className="product-price">
-                      ${product.price}
+                      ${Number(product.price).toFixed(2)}
                     </Text>
 
+                    <Button block onClick={() => setSelected(product)}>View Details</Button>
                     <Button
                       type="primary"
                       block
@@ -330,6 +325,7 @@ function Shop({ products }) {
             ))}
           </Row>
         </section>
+        )}
 
         {/* =========================
     NEW ARRIVALS
@@ -391,9 +387,10 @@ function Shop({ products }) {
 
 
                       <Text strong className="product-price">
-                        ${product.price}
+                        ${Number(product.price).toFixed(2)}
                       </Text>
 
+                      <Button block onClick={() => setSelected(product)}>View Details</Button>
                       <Button
                         type="primary"
                         block
@@ -415,12 +412,54 @@ function Shop({ products }) {
             NO RESULTS
         ========================= */}
 
-        {filteredProducts.length === 0 && (
+        <div style={{ textAlign: "center", marginBottom: 24 }}>
+          <Link to="/shop/products"><Button type="primary">Browse All Products</Button></Link>
+        </div>
+        {safeProducts.length === 0 && (
           <Card>
             <Empty description="No products found" />
           </Card>
         )}
       </div>
+      <Modal
+        title="Product Details"
+        open={Boolean(selected)}
+        onCancel={() => setSelected(null)}
+        footer={null}
+        width={720}
+      >
+        {selected && (
+          <>
+            <Row gutter={[24, 16]} align="middle">
+              <Col xs={24} sm={10}>
+                <img src={selected.image || "/image/product-placeholder.svg"}
+                  alt={selected.name} style={{ width: "100%", height: 240, objectFit: "contain" }} />
+              </Col>
+              <Col xs={24} sm={14}>
+                <Text type="secondary">{selected.brand_name || selected.brand?.name || selected.brand || ""}</Text>
+                <Title level={3}>{selected.name}</Title>
+                <Title level={4} style={{ color: PINK }}>${Number(selected.price).toFixed(2)}</Title>
+                <Tag color={Number(selected.stock) > 0 ? "green" : "red"}>
+                  {Number(selected.stock) > 0 ? `${selected.stock} in stock` : "Out of stock"}
+                </Tag>
+                <Button block type="primary" icon={<ShoppingCartOutlined />}
+                  style={{ marginTop: 16 }}
+                  disabled={Number(selected.stock ?? 0) <= 0 || loading || merging || updating}
+                  onClick={() => handleAddToCart(selected)}>Add to Cart</Button>
+              </Col>
+            </Row>
+            <Descriptions bordered column={1} style={{ marginTop: 24 }}>
+              <Descriptions.Item label="Category">{selected.category_name || selected.category?.name || selected.category || "Not specified"}</Descriptions.Item>
+              <Descriptions.Item label="Size">{selected.size_value && selected.size_unit ? `${selected.size_value} ${selected.size_unit}` : "Not specified"}</Descriptions.Item>
+              <Descriptions.Item label="Skin Types">{skinNames(selected).join(", ") || "Not specified"}</Descriptions.Item>
+              <Descriptions.Item label="Skin Concerns">{classificationNames(selected.skin_concerns ?? selected.skinConcerns).join(", ") || "Not specified"}</Descriptions.Item>
+              <Descriptions.Item label="Description">{selected.description || "Not specified"}</Descriptions.Item>
+              <Descriptions.Item label="Ingredients">{selected.ingredients || "Not specified"}</Descriptions.Item>
+              <Descriptions.Item label="How to Use">{selected.how_to_use || "Not specified"}</Descriptions.Item>
+            </Descriptions>
+          </>
+        )}
+      </Modal>
     </>
   );
 }
