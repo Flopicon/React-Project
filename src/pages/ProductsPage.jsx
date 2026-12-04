@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react'
 
 import {
@@ -107,6 +106,7 @@ function ProductsPage() {
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState()
   const [active, setActive] = useState()
+  const [stockStatus, setStockStatus] = useState()
 
   const [sorter, setSorter] = useState({
     field: 'id',
@@ -140,6 +140,7 @@ function ProductsPage() {
           search: search.trim(),
           category_id: category,
           is_active: active,
+          stock_status: stockStatus,
           sortBy: sorter.field || 'id',
           sortDir:
             sorter.order === 'ascend' ? 'asc' : 'desc',
@@ -176,6 +177,7 @@ function ProductsPage() {
     search,
     category,
     active,
+    stockStatus,
     sorter,
     revision,
   ])
@@ -429,11 +431,19 @@ function ProductsPage() {
       dataIndex: 'stock',
       key: 'stock',
       sorter: true,
-      render: (stock) => (
-        <Tag color={stock > 0 ? 'green' : 'red'}>
-          {stock}
-        </Tag>
-      ),
+      render: (stock) => {
+        const quantity = Number(stock)
+
+        if (quantity === 0) {
+          return <Tag color="red">0 - Out of stock</Tag>
+        }
+
+        if (quantity <= 5) {
+          return <Tag color="orange">{quantity} - Low stock</Tag>
+        }
+
+        return <Tag color="green">{quantity}</Tag>
+      },
     },
     {
       title: 'Price',
@@ -541,6 +551,22 @@ function ProductsPage() {
           ]}
           onChange={(value) => {
             setActive(value)
+            resetPage()
+          }}
+        />
+
+        <Select
+          allowClear
+          placeholder="Stock"
+          style={{ width: 160 }}
+          value={stockStatus}
+          options={[
+            { value: 'in_stock', label: 'In Stock' },
+            { value: 'low_stock', label: 'Low Stock' },
+            { value: 'out_of_stock', label: 'Out of Stock' },
+          ]}
+          onChange={(value) => {
+            setStockStatus(value)
             resetPage()
           }}
         />
