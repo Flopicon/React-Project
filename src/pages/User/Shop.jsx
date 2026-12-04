@@ -64,7 +64,9 @@ function Shop({ products }) {
         ========================= */
 
         .shop-page {
-          padding: 30px 50px 60px;
+          max-width: 1440px;
+          margin: 0 auto;
+          padding: 30px 32px 60px;
           background: #ffffff;
           min-height: 100vh;
         }
@@ -133,6 +135,31 @@ function Shop({ products }) {
           transition: 0.3s;
         }
 
+        .shop-page .shop-product-card {
+          display: flex;
+          flex-direction: column;
+        }
+        .shop-page .shop-product-card > .ant-card-body {
+          flex: 1;
+          display: flex;
+          padding: 16px;
+        }
+        .shop-page .shop-product-card .ant-card-body > .ant-space {
+          flex: 1;
+        }
+        .shop-page .shop-product-card .ant-card-body > .ant-space > .ant-space-item:nth-child(3) {
+          flex: 1;
+        }
+        .shop-page .shop-product-card .product-name {
+          font-size: 16px;
+          min-height: 44px;
+        }
+        .shop-page .shop-product-card .ant-space-item:nth-child(3) > .ant-typography {
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+        }
         .shop-product-card:hover {
           transform: translateY(-5px);
         }
@@ -144,7 +171,7 @@ function Shop({ products }) {
 
         .product-image-wrapper {
           width: 100%;
-          height: 200px;
+          height: 180px;
           display: flex;
           align-items:center;
           justify-content:center;
@@ -180,7 +207,7 @@ function Shop({ products }) {
 
         .product-price {
           color: #6360f8;
-          font-size: 20px;
+          font-size: 18px;
         }
 
 
@@ -214,7 +241,7 @@ function Shop({ products }) {
           }
 
           .product-image-wrapper {
-            height: 220px;
+            height: 180px;
           }
 
         }
@@ -266,7 +293,7 @@ function Shop({ products }) {
 
           <Row gutter={[24, 24]}>
             {featuredProducts.map((product) => (
-              <Col key={product.id} xs={24} sm={12} lg={8}>
+              <Col key={product.id} xs={24} sm={12} lg={8} xl={6}>
                 <Card
                   hoverable
                   className="shop-product-card"
@@ -347,7 +374,7 @@ function Shop({ products }) {
 
             <Row gutter={[24, 24]}>
               {newArrivals.map((product) => (
-                <Col key={product.id} xs={24} sm={12} lg={8}>
+                <Col key={product.id} xs={24} sm={12} lg={8} xl={6}>
                   <Card
                     hoverable
                     className="shop-product-card"

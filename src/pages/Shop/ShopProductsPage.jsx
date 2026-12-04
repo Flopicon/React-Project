@@ -122,17 +122,54 @@ export default function ShopProductsPage({ products = [] }) {
   });
 
   return (
-    <div style={{ maxWidth: 1380, margin: "0 auto", padding: "20px 24px 64px" }}>
-      <div
-        style={{
-          display: "flex",
-          gap: 28,
-          alignItems: "flex-start",
-          flexWrap: "wrap",
-        }}
-      >
-        {/* CLEAN BLUSH LEFT SIDEBAR (PUSHED FURTHER LEFT) */}
-        <aside style={{ flex: "0 0 245px", maxWidth: "100%" }}>
+    <div className="prettier-catalog">
+      <style>{`
+        .prettier-catalog {
+          padding: 24px 24px 64px;
+        }
+        .prettier-catalog-layout {
+          display: grid;
+          grid-template-columns: minmax(245px, 1fr) minmax(0, 1080px) minmax(0, 0.35fr);
+          gap: 28px;
+          align-items: start;
+        }
+        .prettier-catalog-filters {
+          width: 245px;
+          max-width: 100%;
+          justify-self: center;
+          position: sticky;
+          top: 92px;
+          max-height: calc(100dvh - 108px);
+          overflow-y: auto;
+          overscroll-behavior: contain;
+          scrollbar-width: thin;
+        }
+        .prettier-catalog-card {
+          display: flex;
+          flex-direction: column;
+        }
+        .prettier-catalog-card > .ant-card-body {
+          flex: 1;
+          display: flex;
+          flex-direction: column;
+        }
+        .prettier-catalog-card .catalog-description {
+          flex: 1;
+        }
+        @media (max-width: 900px) {
+          .prettier-catalog-layout {
+            grid-template-columns: minmax(0, 1fr);
+          }
+          .prettier-catalog-filters {
+            position: static;
+            width: 100%;
+            max-height: none;
+            overflow: visible;
+          }
+        }
+      `}</style>
+      <div className="prettier-catalog-layout">
+        <aside className="prettier-catalog-filters">
           <Card
             style={{
               backgroundColor: "#fff7f9",
@@ -257,7 +294,7 @@ export default function ShopProductsPage({ products = [] }) {
         </aside>
 
         {/* RIGHT PRODUCT GRID */}
-        <main style={{ flex: 1, minWidth: 0 }}>
+        <main style={{ minWidth: 0 }}>
           <Title
             level={2}
             style={{ textAlign: "center", marginTop: 0, marginBottom: 24 }}
@@ -281,6 +318,7 @@ export default function ShopProductsPage({ products = [] }) {
                   <Col xs={24} sm={12} lg={8} key={product.id}>
                     <Card
                       hoverable
+                      className="prettier-catalog-card"
                       style={{
                         borderRadius: 12,
                         height: "100%",
@@ -334,6 +372,7 @@ export default function ShopProductsPage({ products = [] }) {
 
                       <Text
                         type="secondary"
+                        className="catalog-description"
                         style={{
                           display: "block",
                           fontSize: 13,
