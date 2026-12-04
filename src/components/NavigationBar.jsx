@@ -4,6 +4,7 @@ import {
   HomeOutlined,
   AppstoreOutlined,
   ShoppingCartOutlined,
+  ShoppingOutlined,
   LoginOutlined,
   LogoutOutlined,
   UserOutlined,
@@ -22,6 +23,7 @@ function NavigationBar({ user: propUser, onLogout }) {
   const navigate = useNavigate();
 
   let activeUser = propUser;
+
   if (!activeUser) {
     try {
       const raw = localStorage.getItem("prettier_auth_user_v1");
@@ -33,10 +35,13 @@ function NavigationBar({ user: propUser, onLogout }) {
 
   const isHome = pathname === "/shop";
   const isProducts = pathname.startsWith("/shop/products");
+
   const isCart =
     pathname.startsWith("/shop/cart") ||
-    pathname.startsWith("/shop/checkout") ||
-    pathname.startsWith("/shop/orders");
+    pathname.startsWith("/shop/checkout");
+
+  const isOrders = pathname.startsWith("/shop/orders");
+  const isCustomer = activeUser?.role === "customer";
 
   const navStyle = (active) => ({
     color: active ? PINK : "#1f2937",
@@ -46,7 +51,11 @@ function NavigationBar({ user: propUser, onLogout }) {
   const menuItems = [
     {
       key: "/shop",
-      icon: <HomeOutlined style={{ color: isHome ? PINK : "#1f2937" }} />,
+      icon: (
+        <HomeOutlined
+          style={{ color: isHome ? PINK : "#1f2937" }}
+        />
+      ),
       label: (
         <Link to="/shop" style={navStyle(isHome)}>
           Home
@@ -56,7 +65,9 @@ function NavigationBar({ user: propUser, onLogout }) {
     {
       key: "/shop/products",
       icon: (
-        <AppstoreOutlined style={{ color: isProducts ? PINK : "#1f2937" }} />
+        <AppstoreOutlined
+          style={{ color: isProducts ? PINK : "#1f2937" }}
+        />
       ),
       label: (
         <Link to="/shop/products" style={navStyle(isProducts)}>
@@ -67,15 +78,38 @@ function NavigationBar({ user: propUser, onLogout }) {
     {
       key: "/shop/cart",
       icon: (
-        <ShoppingCartOutlined style={{ color: isCart ? PINK : "#1f2937" }} />
+        <ShoppingCartOutlined
+          style={{ color: isCart ? PINK : "#1f2937" }}
+        />
       ),
       label: (
         <Link to="/shop/cart" style={navStyle(isCart)}>
-          Cart <Badge count={totalCount} size="small" style={{ marginLeft: 4 }} />
+          Cart
+          <Badge
+            count={totalCount}
+            size="small"
+            style={{ marginLeft: 4 }}
+          />
         </Link>
       ),
     },
   ];
+
+  if (isCustomer) {
+    menuItems.push({
+      key: "/shop/orders",
+      icon: (
+        <ShoppingOutlined
+          style={{ color: isOrders ? PINK : "#1f2937" }}
+        />
+      ),
+      label: (
+        <Link to="/shop/orders" style={navStyle(isOrders)}>
+          My Orders
+        </Link>
+      ),
+    });
+  }
 
   function handleLogoutClick() {
     if (onLogout) {
@@ -103,8 +137,21 @@ function NavigationBar({ user: propUser, onLogout }) {
         zIndex: 1000,
       }}
     >
-      <Link to="/shop" style={{ textDecoration: "none", marginRight: "auto" }}>
-        <Title level={3} style={{ margin: 0, color: PINK, fontWeight: 800 }}>
+      <Link
+        to="/shop"
+        style={{
+          textDecoration: "none",
+          marginRight: "auto",
+        }}
+      >
+        <Title
+          level={3}
+          style={{
+            margin: 0,
+            color: PINK,
+            fontWeight: 800,
+          }}
+        >
           Prettier
         </Title>
       </Link>
@@ -116,7 +163,8 @@ function NavigationBar({ user: propUser, onLogout }) {
         style={{
           borderBottom: "none",
           background: "transparent",
-          minWidth: 360,
+          minWidth: 0,
+          flex: 1,
           justifyContent: "center",
         }}
       />
@@ -124,10 +172,18 @@ function NavigationBar({ user: propUser, onLogout }) {
       {activeUser ? (
         <Space size={12} style={{ marginLeft: 24 }}>
           <Text strong style={{ color: "#374151" }}>
-            <UserOutlined style={{ marginRight: 6, color: PINK }} />
-            {activeUser.name || activeUser.username || "Customer"}
+            <UserOutlined
+              style={{ marginRight: 6, color: PINK }}
+            />
+            {activeUser.name ||
+              activeUser.username ||
+              "Customer"}
           </Text>
-          <Button icon={<LogoutOutlined />} onClick={handleLogoutClick}>
+
+          <Button
+            icon={<LogoutOutlined />}
+            onClick={handleLogoutClick}
+          >
             Logout
           </Button>
         </Space>
